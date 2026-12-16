@@ -15,6 +15,7 @@ CREATE TABLE kullanicilar (
   ogrenci_no    VARCHAR(20)  NOT NULL UNIQUE,
   email         VARCHAR(150) NOT NULL UNIQUE,
   sifre_hash    VARCHAR(255) NOT NULL,
+  rol           ENUM('ogrenci','yonetici') NOT NULL DEFAULT 'ogrenci', -- yönetici ortak ders havuzunu düzenler
   olusturma     DATETIME DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 

@@ -8,7 +8,8 @@
 
 - **Kullanıcı kaydı ve girişi:** Session tabanlı oturum yönetimi. Şifreler `password_hash` ile saklanır. Şifre en az 8 karakter olmalı, en az bir harf ve bir rakam içermelidir.
 - **Profil:** Ad soyad ve e-posta güncellenir. Şifre, mevcut şifre doğrulanarak değiştirilir. Hesap, şifre ve onayla tüm verileriyle birlikte silinebilir.
-- **Dersler:** Ders ekleme, güncelleme ve silme. Dersler ortak bir havuzda tutulur, öğrenciler dönem bazında derslere kaydolur.
+- **Dersler:** Ders ekleme, güncelleme ve silme. Dersler ortak bir havuzda tutulur, öğrenciler dönem bazında derslere kaydolur. Öğrenci kendi kaydının dönemini değiştirebilir; ortak ders adı ve AKTS'yi yalnızca yönetici değiştirebilir.
+- **Yönetim (yalnızca yönetici):** Ders havuzunu düzenleme, hiçbir öğrencinin almadığı dersleri silme, kullanıcıları listeleme, yönetici yetkisi verip alma ve öğrenci hesaplarını silme. Silmeden önce silinecek veriler gösterilir, onay için öğrenci numarası yazılır. Yönetici kendi yetkisini alamaz, kendini ya da başka bir yöneticiyi buradan silemez; tek yönetici hesabını silemez.
 - **Notlar:** Vize, ödev, final ve bütünleme notları girilir. Başarı notu, harf notu ve ders durumu otomatik hesaplanır.
 - **Finalden kaç almalıyım?** Vize ve ödev notuna göre her harf notu için finalden alınması gereken en düşük not gösterilir.
 - **Tahmini ortalama:** Beklenen final notları girilerek dönem ortalamasının (ANO) ve genel ortalamanın (AGNO) nasıl değişeceği görülür.
@@ -44,7 +45,7 @@ Necmettin Erbakan Üniversitesi Ön Lisans ve Lisans Eğitim-Öğretim ve Sınav
 
 | Tablo | Açıklama |
 |---|---|
-| `kullanicilar` | Öğrenci hesapları |
+| `kullanicilar` | Öğrenci hesapları (`rol`: ogrenci / yonetici) |
 | `dersler` | Ortak ders havuzu (ders kodu, adı, AKTS) |
 | `ogrenci_dersler` | Öğrenci-ders kayıtları (dönem bazında) |
 | `notlar` | Vize, ödev, final ve bütünleme notları |
@@ -66,6 +67,15 @@ Gereksinimler: PHP 7.3 veya üzeri (`pdo_mysql` eklentisi açık), MySQL 8.
    php -S localhost:8000
    ```
 4. Tarayıcıda http://localhost:8000 adresini açın, kayıt olun ve giriş yapın.
+5. İlk yöneticiyi veritabanından atayın (sonrakiler Yönetim sayfasından atanabilir):
+   ```sql
+   UPDATE kullanicilar SET rol = 'yonetici' WHERE ogrenci_no = 'ÖĞRENCİ_NUMARASI';
+   ```
+
+**Eski bir kurulumu güncellemek için** (rol sütunu yoksa) bir kez çalıştırın:
+```sql
+ALTER TABLE kullanicilar ADD COLUMN rol ENUM('ogrenci','yonetici') NOT NULL DEFAULT 'ogrenci' AFTER sifre_hash;
+```
 
 ## Dosya yapısı
 
@@ -76,6 +86,7 @@ header.php          Ortak üst kısım ve menü
 footer.php          Ortak alt kısım
 giris.php / kayit.php / cikis.php
 profil.php          Profil bilgileri, şifre değiştirme ve hesap silme
+yonetim.php         Ders havuzu ve kullanıcı yönetimi (yalnızca yönetici)
 panel.php           Özet ekranı
 dersler.php         Ders yönetimi
 notlar.php          Not girişi ve hesaplamalar

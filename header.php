@@ -10,6 +10,9 @@ $menu = [
     'plan.php'     => 'Çalışma Planı',
     'profil.php'   => 'Profil',
 ];
+if (!empty($_SESSION['kullanici_id']) && yoneticiMi()) {
+    $menu['yonetim.php'] = 'Yönetim';
+}
 ?>
 <!DOCTYPE html>
 <html lang="tr">

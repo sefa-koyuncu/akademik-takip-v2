@@ -41,10 +41,34 @@ function e($deger)
     return htmlspecialchars((string)$deger, ENT_QUOTES, 'UTF-8');
 }
 
-// Giriş yapılmamışsa giriş sayfasına yönlendirir
+// Oturumdaki kullanıcının veritabanındaki rolü; hesap yoksa false.
+// Her istekte bir kez okunur: yetkisi alınan ya da silinen biri oturumu açık olsa bile hemen etkilenir.
+function oturumRolu()
+{
+    global $db;
+    static $rol = null;
+    if ($rol === null) {
+        $rol = false;
+        if (!empty($_SESSION['kullanici_id'])) {
+            $s = $db->prepare('SELECT rol FROM kullanicilar WHERE id = ?');
+            $s->execute([(int)$_SESSION['kullanici_id']]);
+            $rol = $s->fetchColumn();
+        }
+    }
+    return $rol;
+}
+
+// Giriş yapılmamışsa ya da hesap silinmişse giriş sayfasına yönlendirir
 function girisGerekli()
 {
     if (empty($_SESSION['kullanici_id'])) {
+        header('Location: giris.php');
+        exit;
+    }
+    if (oturumRolu() === false) {
+        $_SESSION = [];
+        session_regenerate_id(true);
+        mesaj('Hesabın bulunamadı, oturum kapatıldı.', 'hata');
         header('Location: giris.php');
         exit;
     }
@@ -53,6 +77,22 @@ function girisGerekli()
 function kullaniciId()
 {
     return (int)$_SESSION['kullanici_id'];
+}
+
+function yoneticiMi()
+{
+    return oturumRolu() === 'yonetici';
+}
+
+// Yönetici değilse panele yönlendirir
+function yoneticiGerekli()
+{
+    girisGerekli();
+    if (!yoneticiMi()) {
+        mesaj('Bu sayfa yalnızca yöneticiler içindir.', 'hata');
+        header('Location: panel.php');
+        exit;
+    }
 }
 
 // Formlar için CSRF koruması

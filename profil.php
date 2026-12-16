@@ -85,6 +85,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (empty($_POST['sil_onay'])) {
             $silHatalari[] = 'Silme işlemini onaylamak için kutuyu işaretleyin.';
         }
+        // Son yönetici hesabını silerse sistem yöneticisiz kalır
+        if (yoneticiMi() && $db->query("SELECT COUNT(*) FROM kullanicilar WHERE rol = 'yonetici'")->fetchColumn() <= 1) {
+            $silHatalari[] = 'Sistemdeki tek yönetici sensin. Hesabını silmeden önce Yönetim sayfasından başka birini yönetici yap.';
+        }
         if (!$silHatalari) {
             // Ders kayıtları, notlar, ödevler, sınavlar ve çalışma planları
             // ON DELETE CASCADE ile birlikte silinir. Ortak ders havuzuna dokunulmaz.

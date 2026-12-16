@@ -25,7 +25,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $akts  = (int)($_POST['akts'] ?? 0);
         $donem = $_POST['donem'] ?? '';
 
-        if ($ad === '' || $akts < 1 || $akts > 30 || !in_array($donem, donemSecenekleri(), true)
+        // Ortak havuzdaki ders adı ve AKTS'yi güncellemede yalnızca yönetici değiştirebilir;
+        // öğrenci kendi kaydının sadece dönemini değiştirir.
+        $dersBilgisiGerekli = ($islem === 'ekle' || yoneticiMi());
+
+        if (($dersBilgisiGerekli && ($ad === '' || $akts < 1 || $akts > 30))
+            || !in_array($donem, donemSecenekleri(), true)
             || ($islem === 'ekle' && !preg_match('/^[A-Z0-9]{2,20}$/', $kod))) {
             mesaj('Lütfen ders kodu, ders adı, AKTS (1-30) ve dönem bilgilerini doğru girin.', 'hata');
             yonlendir('dersler.php');
@@ -60,8 +65,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 mesaj('Ders kaydı bulunamadı.', 'hata');
                 yonlendir('dersler.php');
             }
-            $db->prepare('UPDATE dersler SET ders_adi = ?, akts = ? WHERE id = ?')
-               ->execute([$ad, $akts, $kayit['ders_id']]);
+            if (yoneticiMi()) {
+                $db->prepare('UPDATE dersler SET ders_adi = ?, akts = ? WHERE id = ?')
+                   ->execute([$ad, $akts, $kayit['ders_id']]);
+            }
             try {
                 $db->prepare('UPDATE ogrenci_dersler SET donem = ? WHERE id = ?')->execute([$donem, $kayit['id']]);
             } catch (PDOException $e) {
@@ -126,11 +133,14 @@ require 'header.php';
             <input type="text" name="ders_kodu" value="<?= e($form['ders_kodu']) ?>" placeholder="BIL203"
                    <?= $duzenlenen ? 'disabled' : 'required' ?>>
         </label>
+        <?php $dersBilgisiKilitli = $duzenlenen && !yoneticiMi(); ?>
         <label class="genis">Ders Adı
-            <input type="text" name="ders_adi" value="<?= e($form['ders_adi']) ?>" placeholder="Web Programlama" required>
+            <input type="text" name="ders_adi" value="<?= e($form['ders_adi']) ?>" placeholder="Web Programlama"
+                   <?= $dersBilgisiKilitli ? 'disabled' : 'required' ?>>
         </label>
         <label>AKTS
-            <input type="number" name="akts" value="<?= e($form['akts']) ?>" min="1" max="30" required>
+            <input type="number" name="akts" value="<?= e($form['akts']) ?>" min="1" max="30"
+                   <?= $dersBilgisiKilitli ? 'disabled' : 'required' ?>>
         </label>
         <label>Dönem
             <select name="donem">
@@ -144,6 +154,11 @@ require 'header.php';
             <a href="dersler.php" class="dugme dugme-ikincil">Vazgeç</a>
         <?php endif; ?>
     </form>
+    <?php if ($dersBilgisiKilitli): ?>
+        <p class="ipucu">Ders adı ve AKTS tüm öğrenciler için ortaktır, yalnızca yönetici değiştirebilir. Burada dersin dönemini değiştirebilirsin.</p>
+    <?php elseif ($duzenlenen): ?>
+        <p class="ipucu">Yönetici olarak ders adını ve AKTS'yi değiştirirsen bu dersi alan tüm öğrenciler etkilenir.</p>
+    <?php endif; ?>
     <?php if (!$duzenlenen): ?>
         <p class="ipucu">Aynı ders kodu daha önce sisteme eklenmişse mevcut ders bilgileri kullanılır.</p>
     <?php endif; ?>
