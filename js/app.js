@@ -86,8 +86,45 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     notHesaplayici();
+    oranFormu();
     grafikIpucu();
 });
+
+// Not oranı formu: hazır seçenek kutuları doldurur, toplam 100 değilse uyarır
+function oranFormu() {
+    var form = document.querySelector('[data-oran-formu]');
+    if (!form) {
+        return;
+    }
+    var secim = form.querySelector('[data-hazir-oran]');
+    var girdiler = ['vize', 'odev', 'final'].map(function (a) {
+        return form.querySelector('[name="agirlik_' + a + '"]');
+    });
+    var toplamYazi = form.querySelector('[data-oran-toplam]');
+
+    function toplamGoster() {
+        var toplam = girdiler.reduce(function (t, g) { return t + (parseFloat(g.value) || 0); }, 0);
+        toplam = Math.round(toplam * 100) / 100;
+        toplamYazi.textContent = 'Toplam: %' + String(toplam).replace('.', ',') + (toplam === 100 ? ' ✓' : ' (100 olmalı)');
+        toplamYazi.classList.toggle('hata-metni', toplam !== 100);
+        girdiler[2].setCustomValidity(toplam === 100 ? '' : 'Oranların toplamı 100 olmalı.');
+    }
+
+    secim.addEventListener('change', function () {
+        if (secim.value) {
+            secim.value.split(',').forEach(function (v, i) { girdiler[i].value = v; });
+            toplamGoster();
+        }
+    });
+    girdiler.forEach(function (g) {
+        g.addEventListener('input', function () {
+            secim.value = '';
+            toplamGoster();
+        });
+    });
+    toplamGoster();
+    form.scrollIntoView({ block: 'center' });
+}
 
 // Performans grafiği: dönemin üzerine gelince dikey çizgi ve değerleri gösterir
 function grafikIpucu() {
@@ -166,9 +203,18 @@ function notHesaplayici() {
         return { harf: 'FF', katsayi: 0 };
     }
 
-    function basari(vize, odev, sinav) {
-        if (vize === null || odev === null || sinav === null) return null;
-        return Math.round((vize * K.vize + odev * K.odev + sinav * K.final) * 100) / 100;
+    // A: satırın oranları (0-1). Oranı 0 olan not gerekmez.
+    function basari(A, vize, odev, sinav) {
+        if ((vize === null && A.vize > 0) || (odev === null && A.odev > 0) || sinav === null) return null;
+        return Math.round(((vize || 0) * A.vize + (odev || 0) * A.odev + sinav * A.final) * 100) / 100;
+    }
+
+    function oranlar(satir) {
+        return {
+            vize: parseFloat(satir.getAttribute('data-agirlik-vize')) / 100,
+            odev: parseFloat(satir.getAttribute('data-agirlik-odev')) / 100,
+            final: parseFloat(satir.getAttribute('data-agirlik-final')) / 100
+        };
     }
 
     function ortalama(toplamAgirlik, toplamAkts) {
@@ -194,9 +240,10 @@ function notHesaplayici() {
                 g[girdi.getAttribute('data-alan')] = sayi(girdi);
             });
             var akts = parseInt(satir.getAttribute('data-akts'), 10);
+            var A = oranlar(satir);
             var sinav = g.butunleme !== null ? g.butunleme : g.final;
-            var kesin = basari(g.vize, g.odev, sinav);
-            var tahmini = kesin === null ? basari(g.vize, g.odev, g.beklenen) : null;
+            var kesin = basari(A, g.vize, g.odev, sinav);
+            var tahmini = kesin === null ? basari(A, g.vize, g.odev, g.beklenen) : null;
             var puan = kesin !== null ? kesin : tahmini;
 
             // Beklenen not sütunu yalnızca finali girilmemiş derslerde kullanılır
@@ -220,12 +267,12 @@ function notHesaplayici() {
 
             // Finalden gereken notlar
             var gerekenHucre = satir.querySelector('[data-sonuc="gereken"]');
-            if (sinav === null && g.vize !== null && g.odev !== null) {
-                var mevcut = g.vize * K.vize + g.odev * K.odev;
+            if (sinav === null && (g.vize !== null || A.vize === 0) && (g.odev !== null || A.odev === 0)) {
+                var mevcut = (g.vize || 0) * A.vize + (g.odev || 0) * A.odev;
                 var html = '';
                 K.harfler.forEach(function (s) {
                     if (s[0] < 55) return;
-                    var gereken = Math.ceil((s[0] - mevcut) / K.final - 1e-9);
+                    var gereken = Math.ceil((s[0] - mevcut) / A.final - 1e-9);
                     html += '<span class="gereken">' + s[1] + ': ' + (gereken > 100 ? '✕' : Math.max(0, gereken)) + '</span> ';
                 });
                 gerekenHucre.innerHTML = html;

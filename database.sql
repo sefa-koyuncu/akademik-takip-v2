@@ -33,6 +33,10 @@ CREATE TABLE ogrenci_dersler (
   kullanici_id  INT NOT NULL,
   ders_id       INT NOT NULL,
   donem         VARCHAR(20) NOT NULL,          -- ör. 2026-2027 Güz
+  -- Not oranları (yüzde); öğrenci kendi kaydı için değiştirebilir
+  agirlik_vize  DECIMAL(5,2) NOT NULL DEFAULT 37.50,
+  agirlik_odev  DECIMAL(5,2) NOT NULL DEFAULT 12.50,
+  agirlik_final DECIMAL(5,2) NOT NULL DEFAULT 50.00,
   UNIQUE KEY uk_kayit (kullanici_id, ders_id, donem),
   FOREIGN KEY (kullanici_id) REFERENCES kullanicilar(id) ON DELETE CASCADE,
   FOREIGN KEY (ders_id)      REFERENCES dersler(id)      ON DELETE CASCADE

@@ -29,6 +29,8 @@ Necmettin Erbakan Üniversitesi Ön Lisans ve Lisans Eğitim-Öğretim ve Sınav
 **Başarı notu** = Vize × %37,5 + Ödev × %12,5 + Final × %50
 (Bütünleme notu girilmişse finalin yerine geçer.)
 
+Oranları farklı olan dersler için öğrenci, Notlar sayfasında dersin altındaki **Oran** bağlantısından kendi ders kaydına özel oran girebilir (hazır seçenekler: 25/25/50, 30/20/50, 40/0/60 ya da özel). Oranların toplamı 100 olmalı, final oranı 0 olamaz; oranı 0 olan not hesaba katılmaz. Oranlar yalnızca o öğrencinin kaydını etkiler. Başarı notu, harf notu, finalden gereken not ve tahmini ortalamalar her dersin kendi oranıyla hesaplanır.
+
 | Puan | Harf | Katsayı | Durum |
 |---|---|---|---|
 | 90–100 | AA | 4,00 | Geçer |
@@ -80,6 +82,11 @@ Gereksinimler: PHP 7.3 veya üzeri (`pdo_mysql` eklentisi açık), MySQL 8.
 ALTER TABLE kullanicilar ADD COLUMN rol ENUM('ogrenci','yonetici') NOT NULL DEFAULT 'ogrenci' AFTER sifre_hash;
 ```
 Şifre sıfırlama tablosu yoksa `database.sql` dosyasındaki `CREATE TABLE sifre_sifirlama` komutunu çalıştırın.
+Ders başına not oranları yoksa:
+```sql
+ALTER TABLE ogrenci_dersler ADD agirlik_vize DECIMAL(5,2) NOT NULL DEFAULT 37.50,
+  ADD agirlik_odev DECIMAL(5,2) NOT NULL DEFAULT 12.50, ADD agirlik_final DECIMAL(5,2) NOT NULL DEFAULT 50.00;
+```
 
 Site yayına alınacaksa `db_ayar.php` içinde `SITE_ADRESI` tanımlayın (bkz. `db_ayar.ornek.php`); sıfırlama bağlantıları bu adresle oluşturulur.
 

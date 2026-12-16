@@ -19,7 +19,7 @@ $dcDersler = array_filter($donemKayitlari, function ($k) { return $k['harf'] ===
 $hedefler = [];
 foreach ($donemKayitlari as $k) {
     if ($k['final'] === null && $k['butunleme'] === null) {
-        $hedefler[] = ['ders' => $k, 'gereken' => gerekenFinaller($k['vize'], $k['odev'])];
+        $hedefler[] = ['ders' => $k, 'gereken' => gerekenFinaller($k['vize'], $k['odev'], $k['agirlik'])];
     }
 }
 

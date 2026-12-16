@@ -8,6 +8,41 @@ $donemler = array_unique(array_column($kayitlar, 'donem'));
 usort($donemler, function ($a, $b) { return donemAnahtari($b) - donemAnahtari($a); });
 $seciliDonem = $_GET['donem'] ?? ($donemler[0] ?? varsayilanDonem());
 
+// Oranı düzenlenen ders kaydı (yalnızca kullanıcının kendi kaydı)
+$oranKaydi = null;
+$oranId = (int)($_POST['kayit_id'] ?? $_GET['oran'] ?? 0);
+foreach ($kayitlar as $k) {
+    if ((int)$k['kayit_id'] === $oranId) {
+        $oranKaydi = $k;
+    }
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['islem'] ?? '') === 'oran') {
+    csrfKontrol();
+    $donemAdresi = 'notlar.php?donem=' . urlencode($_POST['donem'] ?? $seciliDonem);
+    if (!$oranKaydi) {
+        mesaj('Ders kaydı bulunamadı.', 'hata');
+        yonlendir($donemAdresi);
+    }
+    if (isset($_POST['varsayilan'])) {
+        $yeni = VARSAYILAN_AGIRLIK;
+    } else {
+        $yeni = [];
+        foreach (['vize', 'odev', 'final'] as $alan) {
+            $yeni[$alan] = notDegeri($_POST['agirlik_' . $alan] ?? '');
+        }
+        $hata = agirlikHatasi($yeni['vize'], $yeni['odev'], $yeni['final']);
+        if ($hata) {
+            mesaj($hata, 'hata');
+            yonlendir($donemAdresi . '&oran=' . $oranId . '#oran-formu');
+        }
+    }
+    $db->prepare('UPDATE ogrenci_dersler SET agirlik_vize = ?, agirlik_odev = ?, agirlik_final = ? WHERE id = ? AND kullanici_id = ?')
+       ->execute([$yeni['vize'], $yeni['odev'], $yeni['final'], $oranId, $kid]);
+    mesaj($oranKaydi['ders_kodu'] . ' için oranlar ' . agirlikGoster($yeni) . ' olarak kaydedildi.');
+    yonlendir($donemAdresi);
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrfKontrol();
     $gelen = $_POST['notlar'] ?? [];
@@ -66,9 +101,6 @@ foreach ($digerSon as $k) {
 }
 
 $kurallar = [
-    'vize'      => AGIRLIK_VIZE,
-    'odev'      => AGIRLIK_ODEV,
-    'final'     => AGIRLIK_FINAL,
     'harfler'   => HARF_TABLOSU,
     'dcSinir'   => DC_ANO_SINIRI,
     'digerAkts' => $digerAkts,
@@ -129,7 +161,8 @@ require 'header.php';
     <?= csrfAlan() ?>
     <input type="hidden" name="donem" value="<?= e($seciliDonem) ?>">
     <p class="ipucu">
-        Başarı notu = Vize × %37,5 + Ödev × %12,5 + Final × %50. Bütünleme notu girilirse finalin yerine geçer.
+        Başarı notu varsayılan olarak Vize × %37,5 + Ödev × %12,5 + Final × %50 ile hesaplanır; oranı farklı olan dersin
+        altındaki <strong>Oran</strong> bağlantısından kendi oranını girebilirsin. Bütünleme notu girilirse finalin yerine geçer.
         Finali henüz olmayan dersler için <strong>Beklenen</strong> sütununa tahmini notunu yazarak ortalamanın nasıl değişeceğini görebilirsin.
         Bu sütun kaydedilmez.
     </p>
@@ -146,8 +179,12 @@ require 'header.php';
                 $durum = $k['harf'] ? dersDurumu($k['harf'], $donemTamam ? $ano : null) : '–';
                 $id = (int)$k['kayit_id'];
             ?>
-                <tr data-not-satiri data-akts="<?= (int)$k['akts'] ?>">
-                    <td><strong><?= e($k['ders_kodu']) ?></strong><br><small><?= e($k['ders_adi']) ?></small></td>
+                <tr data-not-satiri data-akts="<?= (int)$k['akts'] ?>"
+                    data-agirlik-vize="<?= $k['agirlik']['vize'] ?>" data-agirlik-odev="<?= $k['agirlik']['odev'] ?>" data-agirlik-final="<?= $k['agirlik']['final'] ?>">
+                    <td><strong><?= e($k['ders_kodu']) ?></strong><br><small><?= e($k['ders_adi']) ?></small>
+                        <br><a href="notlar.php?donem=<?= e(urlencode($seciliDonem)) ?>&amp;oran=<?= $id ?>#oran-formu"
+                               class="oran<?= varsayilanAgirlikMi($k['agirlik']) ? '' : ' oran-ozel' ?>"
+                               title="Vize / Ödev / Final oranları">Oran: <?= agirlikGoster($k['agirlik']) ?></a></td>
                     <td><?= (int)$k['akts'] ?></td>
                     <?php foreach (['vize', 'odev', 'final', 'butunleme'] as $alan): ?>
                         <td><input type="number" name="notlar[<?= $id ?>][<?= $alan ?>]" data-alan="<?= $alan ?>"
@@ -159,7 +196,7 @@ require 'header.php';
                     <td data-sonuc="durum"><?= e($durum) ?></td>
                     <td data-sonuc="gereken">
                         <?php
-                        $gereken = ($k['final'] === null && $k['butunleme'] === null) ? gerekenFinaller($k['vize'], $k['odev']) : null;
+                        $gereken = ($k['final'] === null && $k['butunleme'] === null) ? gerekenFinaller($k['vize'], $k['odev'], $k['agirlik']) : null;
                         if ($gereken) {
                             foreach ($gereken as $harf => $deger) {
                                 echo '<span class="gereken">' . e($harf) . ': ' . ($deger === null ? '✕' : $deger) . '</span> ';
@@ -179,6 +216,43 @@ require 'header.php';
         <span class="ipucu">✕: o harf notu artık mümkün değil. DC, dönem ortalaması 2,50 ve üzerindeyse geçer sayılır.</span>
     </div>
 </form>
+<?php endif; ?>
+
+<?php if ($oranKaydi && $oranKaydi['donem'] === $seciliDonem): $a = $oranKaydi['agirlik']; ?>
+<section class="kart" id="oran-formu">
+    <h2><?= e($oranKaydi['ders_kodu']) ?> için not oranları</h2>
+    <p class="ipucu" style="margin-top:0">Bu oranlar yalnızca senin bu dönemki kaydın için geçerlidir; dersi alan diğer öğrencileri etkilemez.
+        Oranı 0 olan not (ör. ödevi olmayan ders) hesaba katılmaz.</p>
+    <form method="post" class="form form-dar" data-oran-formu>
+        <?= csrfAlan() ?>
+        <input type="hidden" name="islem" value="oran">
+        <input type="hidden" name="kayit_id" value="<?= (int)$oranKaydi['kayit_id'] ?>">
+        <input type="hidden" name="donem" value="<?= e($seciliDonem) ?>">
+        <label>Hazır seçenek
+            <select data-hazir-oran>
+                <option value="">Özel</option>
+                <?php foreach (HAZIR_AGIRLIKLAR as $ad => $h): ?>
+                    <option value="<?= implode(',', $h) ?>" <?= abs($h[0] - $a['vize']) < 0.001 && abs($h[1] - $a['odev']) < 0.001 ? 'selected' : '' ?>><?= e($ad) ?></option>
+                <?php endforeach; ?>
+            </select>
+        </label>
+        <div class="oran-girdiler">
+            <?php foreach (['vize' => 'Vize %', 'odev' => 'Ödev %', 'final' => 'Final %'] as $alan => $etiket): ?>
+                <label><?= $etiket ?>
+                    <input type="number" name="agirlik_<?= $alan ?>" value="<?= e($a[$alan] + 0) ?>" min="<?= $alan === 'final' ? '1' : '0' ?>" max="100" step="0.5" required>
+                </label>
+            <?php endforeach; ?>
+        </div>
+        <p class="ipucu" data-oran-toplam></p>
+        <div class="islemler" style="justify-content:flex-start">
+            <button type="submit" class="dugme">Oranları Kaydet</button>
+            <?php if (!varsayilanAgirlikMi($a)): ?>
+                <button type="submit" name="varsayilan" value="1" class="dugme dugme-ikincil" formnovalidate>Varsayılana döndür</button>
+            <?php endif; ?>
+            <a href="notlar.php?donem=<?= e(urlencode($seciliDonem)) ?>" class="dugme dugme-ikincil">Vazgeç</a>
+        </div>
+    </form>
+</section>
 <?php endif; ?>
 
 <details class="kart">

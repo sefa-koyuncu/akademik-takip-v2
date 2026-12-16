@@ -8,9 +8,51 @@
 // Not hesaplama kuralları
 // Necmettin Erbakan Üniversitesi Ön Lisans ve Lisans Eğitim-Öğretim ve Sınav Yönetmeliği (Madde 12, 14, 15)
 
-const AGIRLIK_VIZE  = 0.375;
-const AGIRLIK_ODEV  = 0.125;
-const AGIRLIK_FINAL = 0.50;
+// Varsayılan ağırlıklar (yüzde). Öğrenci her dersi için kendi oranını girebilir.
+const VARSAYILAN_AGIRLIK = ['vize' => 37.5, 'odev' => 12.5, 'final' => 50.0];
+
+// Oran düzenlerken sunulan hazır seçenekler: vize, ödev, final
+const HAZIR_AGIRLIKLAR = [
+    'Standart (37,5 / 12,5 / 50)' => [37.5, 12.5, 50],
+    '25 / 25 / 50'                => [25, 25, 50],
+    '30 / 20 / 50'                => [30, 20, 50],
+    '40 / 0 / 60 (ödev yok)'      => [40, 0, 60],
+];
+
+// Yüzde ağırlıkları 0-1 aralığındaki oranlara çevirir; verilmezse varsayılan kullanılır
+function agirlikOranlari($agirlik = null)
+{
+    $a = $agirlik ?: VARSAYILAN_AGIRLIK;
+    return ['vize' => $a['vize'] / 100, 'odev' => $a['odev'] / 100, 'final' => $a['final'] / 100];
+}
+
+// Ağırlıklar geçerli mi? Her biri 0-100, final 0'dan büyük, toplamı 100. Hata metni ya da null döner.
+function agirlikHatasi($vize, $odev, $final)
+{
+    foreach ([$vize, $odev, $final] as $v) {
+        if ($v === null || $v === false) {
+            return 'Her oran 0 ile 100 arasında bir sayı olmalı.';
+        }
+    }
+    if ($final <= 0) {
+        return 'Final oranı 0 olamaz.';
+    }
+    if (abs($vize + $odev + $final - 100) > 0.001) {
+        return 'Oranların toplamı 100 olmalı (şu an ' . notGoster($vize + $odev + $final) . ').';
+    }
+    return null;
+}
+
+function varsayilanAgirlikMi(array $agirlik)
+{
+    return abs($agirlik['vize'] - VARSAYILAN_AGIRLIK['vize']) < 0.001
+        && abs($agirlik['odev'] - VARSAYILAN_AGIRLIK['odev']) < 0.001;
+}
+
+function agirlikGoster(array $agirlik)
+{
+    return notGoster($agirlik['vize']) . ' / ' . notGoster($agirlik['odev']) . ' / ' . notGoster($agirlik['final']);
+}
 
 // Alt sınır, harf, katsayı (büyükten küçüğe)
 const HARF_TABLOSU = [
@@ -29,14 +71,17 @@ const HARF_TABLOSU = [
 const DC_ANO_SINIRI = 2.50;
 
 // Vize, ödev ve final/bütünleme notundan başarı notunu hesaplar.
-// Bütünleme notu girilmişse finalin yerine geçer. Eksik not varsa null döner.
-function basariNotu($vize, $odev, $final, $butunleme)
+// Bütünleme notu girilmişse finalin yerine geçer. Eksik not varsa null döner;
+// oranı 0 olan not (ör. ödevi olmayan ders) gerekmez.
+// $agirlik: ['vize','odev','final'] yüzde olarak; verilmezse varsayılan (37,5 / 12,5 / 50)
+function basariNotu($vize, $odev, $final, $butunleme, $agirlik = null)
 {
+    $o = agirlikOranlari($agirlik);
     $sinav = ($butunleme !== null) ? $butunleme : $final;
-    if ($vize === null || $odev === null || $sinav === null) {
+    if (($vize === null && $o['vize'] > 0) || ($odev === null && $o['odev'] > 0) || $sinav === null) {
         return null;
     }
-    return round($vize * AGIRLIK_VIZE + $odev * AGIRLIK_ODEV + $sinav * AGIRLIK_FINAL, 2);
+    return round((float)$vize * $o['vize'] + (float)$odev * $o['odev'] + $sinav * $o['final'], 2);
 }
 
 // Başarı notunun harf karşılığını ve katsayısını döner
@@ -67,19 +112,20 @@ function dersDurumu($harf, $ano)
 
 // Her harf notu için finalden (veya bütünlemeden) alınması gereken en düşük notu hesaplar.
 // Değer 100'ü aşıyorsa null (imkânsız), 0 veya altındaysa 0 döner.
-function gerekenFinaller($vize, $odev)
+function gerekenFinaller($vize, $odev, $agirlik = null)
 {
-    if ($vize === null || $odev === null) {
+    $o = agirlikOranlari($agirlik);
+    if (($vize === null && $o['vize'] > 0) || ($odev === null && $o['odev'] > 0)) {
         return null;
     }
-    $mevcut = $vize * AGIRLIK_VIZE + $odev * AGIRLIK_ODEV;
+    $mevcut = (float)$vize * $o['vize'] + (float)$odev * $o['odev'];
     $sonuc = [];
     foreach (HARF_TABLOSU as $satir) {
         if ($satir[0] < 55) {
             break; // DD ve altı başarısız notlar, hedef olarak gösterilmez
         }
         // Küçük kayan nokta hatalarına karşı 1e-9 düşülür
-        $gereken = ceil(($satir[0] - $mevcut) / AGIRLIK_FINAL - 1e-9);
+        $gereken = ceil(($satir[0] - $mevcut) / $o['final'] - 1e-9);
         $sonuc[$satir[1]] = ($gereken > 100) ? null : max(0, (int)$gereken);
     }
     return $sonuc;
@@ -153,6 +199,7 @@ function kayitlariGetir(PDO $db, $kullaniciId)
 {
     $sorgu = $db->prepare(
         'SELECT od.id AS kayit_id, od.donem, d.id AS ders_id, d.ders_kodu, d.ders_adi, d.akts,
+                od.agirlik_vize, od.agirlik_odev, od.agirlik_final,
                 n.vize, n.odev, n.final, n.butunleme
          FROM ogrenci_dersler od
          JOIN dersler d ON d.id = od.ders_id
@@ -167,7 +214,9 @@ function kayitlariGetir(PDO $db, $kullaniciId)
             $k[$alan] = ($k[$alan] === null) ? null : (float)$k[$alan];
         }
         $k['akts'] = (int)$k['akts'];
-        $k['basari'] = basariNotu($k['vize'], $k['odev'], $k['final'], $k['butunleme']);
+        $k['agirlik'] = ['vize' => (float)$k['agirlik_vize'], 'odev' => (float)$k['agirlik_odev'],
+                         'final' => (float)$k['agirlik_final']];
+        $k['basari'] = basariNotu($k['vize'], $k['odev'], $k['final'], $k['butunleme'], $k['agirlik']);
         $k['harf'] = null;
         $k['katsayi'] = null;
         if ($k['basari'] !== null) {

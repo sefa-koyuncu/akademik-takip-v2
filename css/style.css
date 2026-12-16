@@ -160,6 +160,11 @@ input:disabled { background: var(--girdi-pasif); color: var(--soluk); }
 .kart-tehlike h2 { color: var(--kirmizi); }
 .girdi-kisa { max-width: 5.5rem; }
 .rozet-yonetici { background: var(--ana-yumusak); color: var(--ana); }
+.oran { font-size: .75rem; color: var(--soluk); text-decoration: none; white-space: nowrap; }
+.oran:hover { color: var(--ana); text-decoration: underline; }
+.oran-ozel { color: var(--sari-metin); background: var(--sari-arka); border: 1px solid var(--sari-cerceve); border-radius: 4px; padding: 0 .3rem; }
+.oran-girdiler { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; }
+.hata-metni { color: var(--kirmizi); }
 .baslik-islemler { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
 .adimlar { margin: 0 0 1rem; padding-left: 1.25rem; color: var(--soluk); }
 textarea { font-family: ui-monospace, Consolas, monospace; font-size: .85rem; resize: vertical; }
