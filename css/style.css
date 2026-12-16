@@ -152,6 +152,12 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--ana-cerceve
 input:disabled { background: var(--girdi-pasif); color: var(--soluk); }
 .form-alt { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin-top: 1rem; }
 .form-alt .ipucu { margin: 0; }
+.form-dar { max-width: 420px; }
+.form .form-onay { flex-direction: row; align-items: center; gap: .5rem; font-weight: 400; color: var(--metin); cursor: pointer; }
+.form-onay input { width: auto; margin: 0; }
+.form-dar .dugme { align-self: flex-start; }
+.kart-tehlike { border-color: var(--kirmizi-cerceve); margin-top: 1.25rem; }
+.kart-tehlike h2 { color: var(--kirmizi); }
 .donem-sec select { width: auto; }
 .filtre { font-size: .9rem; color: var(--soluk); display: flex; align-items: center; gap: .4rem; }
 .filtre input { width: auto; }

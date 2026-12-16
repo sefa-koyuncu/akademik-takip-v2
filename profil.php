@@ -18,6 +18,7 @@ if (!$kullanici) {
 
 $bilgiHatalari = [];
 $sifreHatalari = [];
+$silHatalari = [];
 $form = ['ad_soyad' => $kullanici['ad_soyad'], 'email' => $kullanici['email']];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -74,6 +75,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             session_regenerate_id(true); // Şifre değişince oturum kimliği de yenilenir
             mesaj('Şifren değiştirildi.');
             yonlendir('profil.php');
+        }
+    }
+
+    if ($islem === 'hesap_sil') {
+        if (!password_verify($_POST['sil_sifre'] ?? '', $kullanici['sifre_hash'])) {
+            $silHatalari[] = 'Şifre hatalı.';
+        }
+        if (empty($_POST['sil_onay'])) {
+            $silHatalari[] = 'Silme işlemini onaylamak için kutuyu işaretleyin.';
+        }
+        if (!$silHatalari) {
+            // Ders kayıtları, notlar, ödevler, sınavlar ve çalışma planları
+            // ON DELETE CASCADE ile birlikte silinir. Ortak ders havuzuna dokunulmaz.
+            $db->prepare('DELETE FROM kullanicilar WHERE id = ?')->execute([$kid]);
+
+            // Oturumu kapat; mesaj giriş sayfasında gösterilsin diye oturum boşaltılıp yenilenir
+            $_SESSION = [];
+            session_regenerate_id(true);
+            mesaj('Hesabın ve tüm verilerin silindi.');
+            yonlendir('giris.php');
         }
     }
 }
@@ -135,4 +156,26 @@ require 'header.php';
         </form>
     </section>
 </div>
+
+<section class="kart kart-tehlike">
+    <h2>Hesabı Sil</h2>
+    <p>Hesabın; derslerin, notların, ödevlerin, sınavların ve çalışma planınla birlikte <strong>kalıcı olarak</strong> silinir. Bu işlem geri alınamaz.</p>
+    <?php if ($silHatalari): ?>
+        <div class="uyari uyari-hata">
+            <?php foreach ($silHatalari as $h): ?><div><?= e($h) ?></div><?php endforeach; ?>
+        </div>
+    <?php endif; ?>
+    <form method="post" class="form form-dar" data-onay="Hesabın ve tüm verilerin kalıcı olarak silinecek. Emin misin?">
+        <?= csrfAlan() ?>
+        <input type="hidden" name="islem" value="hesap_sil">
+        <label>Şifre
+            <input type="password" name="sil_sifre" required autocomplete="current-password">
+        </label>
+        <label class="form-onay">
+            <input type="checkbox" name="sil_onay" value="1" required>
+            Hesabımın ve tüm verilerimin silineceğini anladım.
+        </label>
+        <button type="submit" class="dugme dugme-tehlike">Hesabımı Sil</button>
+    </form>
+</section>
 <?php require 'footer.php'; ?>
