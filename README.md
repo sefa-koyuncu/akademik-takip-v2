@@ -12,6 +12,7 @@
 - **Dersler:** Ders ekleme, güncelleme ve silme. Dersler ortak bir havuzda tutulur, öğrenciler dönem bazında derslere kaydolur. Öğrenci kendi kaydının dönemini değiştirebilir; ortak ders adı ve AKTS'yi yalnızca yönetici değiştirebilir.
 - **Yönetim (yalnızca yönetici):** Ders havuzunu düzenleme, hiçbir öğrencinin almadığı dersleri silme, kullanıcıları listeleme, yönetici yetkisi verip alma ve öğrenci hesaplarını silme. Silmeden önce silinecek veriler gösterilir, onay için öğrenci numarası yazılır. Yönetici kendi yetkisini alamaz, kendini ya da başka bir yöneticiyi buradan silemez; tek yönetici hesabını silemez.
 - **Notlar:** Vize, ödev, final ve bütünleme notları girilir. Başarı notu, harf notu ve ders durumu otomatik hesaplanır.
+- **OBS'den aktarma:** OBS'deki "Özet Not Durumu" tablosu kopyalanıp yapıştırılır; dönem, dersler ve notlar ayrıştırılıp önizleme tablosunda gösterilir, öğrenci kontrol edip kaydeder. Ödev, Kısa Sınav ve Proje notları Ödev alanına yazılır (birden fazlaysa ortalaması alınır). Boş bırakılan not mevcut değeri silmez; bir satırda hata varsa hiçbir şey kaydedilmez. Metin hiçbir yere gönderilmez.
 - **Finalden kaç almalıyım?** Vize ve ödev notuna göre her harf notu için finalden alınması gereken en düşük not gösterilir.
 - **Tahmini ortalama:** Beklenen final notları girilerek dönem ortalamasının (ANO) ve genel ortalamanın (AGNO) nasıl değişeceği görülür.
 - **DC uyarısı:** Dönem ortalaması 2,50'nin altındaysa DC alınan dersin tekrar edileceği konusunda uyarı verilir.
@@ -97,6 +98,8 @@ yonetim.php         Ders havuzu ve kullanıcı yönetimi (yalnızca yönetici)
 panel.php           Özet ekranı
 dersler.php         Ders yönetimi
 notlar.php          Not girişi ve hesaplamalar
+notlar_aktar.php    OBS'den kopyalanan notları önizleyip aktarma
+obs.php             OBS metnini ayrıştıran fonksiyonlar
 odevler.php         Ödev takibi
 sinavlar.php        Sınav takvimi
 plan.php            Haftalık çalışma planı

@@ -80,6 +80,8 @@ require 'header.php';
 ?>
 <div class="sayfa-baslik">
     <h1>Notlar</h1>
+    <div class="baslik-islemler">
+    <a href="notlar_aktar.php" class="dugme dugme-ikincil">OBS'den aktar</a>
     <form method="get" class="donem-sec">
         <select name="donem" data-otomatik-gonder>
             <?php if (!in_array($seciliDonem, $donemler, true)): ?>
@@ -90,6 +92,7 @@ require 'header.php';
             <?php endforeach; ?>
         </select>
     </form>
+    </div>
 </div>
 
 <div class="ozet-kartlar">
@@ -119,7 +122,7 @@ require 'header.php';
 
 <?php if (!$donemKayitlari): ?>
     <div class="kart">
-        <p class="bos">Bu dönem için kayıtlı ders yok. Önce <a href="dersler.php">Dersler</a> sayfasından ders ekleyin.</p>
+        <p class="bos">Bu dönem için kayıtlı ders yok. Önce <a href="dersler.php">Dersler</a> sayfasından ders ekleyin ya da notlarınızı <a href="notlar_aktar.php">OBS'den aktarın</a>.</p>
     </div>
 <?php else: ?>
 <form method="post" class="kart" id="not-formu">
