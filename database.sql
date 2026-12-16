@@ -106,3 +106,23 @@ CREATE TABLE sifre_sifirlama (
   olusturma     DATETIME DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (kullanici_id) REFERENCES kullanicilar(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
+
+-- Not senaryoları: finali girilmemiş dersler için kaydedilen "beklenen final" takımları
+CREATE TABLE senaryolar (
+  id            INT AUTO_INCREMENT PRIMARY KEY,
+  kullanici_id  INT NOT NULL,
+  donem         VARCHAR(20) NOT NULL,
+  ad            VARCHAR(60) NOT NULL,
+  olusturma     DATETIME DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uk_senaryo (kullanici_id, donem, ad),
+  FOREIGN KEY (kullanici_id) REFERENCES kullanicilar(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE senaryo_notlari (
+  senaryo_id      INT NOT NULL,
+  ogrenci_ders_id INT NOT NULL,
+  final           DECIMAL(5,2) NOT NULL,
+  PRIMARY KEY (senaryo_id, ogrenci_ders_id),
+  FOREIGN KEY (senaryo_id)      REFERENCES senaryolar(id)      ON DELETE CASCADE,
+  FOREIGN KEY (ogrenci_ders_id) REFERENCES ogrenci_dersler(id) ON DELETE CASCADE
+) ENGINE=InnoDB;

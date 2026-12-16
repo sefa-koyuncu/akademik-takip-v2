@@ -43,6 +43,79 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['islem'] ?? '') === 'oran')
     yonlendir($donemAdresi);
 }
 
+// Senaryolar: finali girilmemiş dersler için kaydedilmiş "beklenen final" takımları.
+// Gerçek notları değiştirmez; yalnızca tahmini ortalamaları hesaplamak içindir.
+const SENARYO_SINIRI = 10; // dönem başına
+
+$islem = $_POST['islem'] ?? '';
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($islem === 'senaryo_kaydet' || $islem === 'senaryo_sil')) {
+    csrfKontrol();
+    $donem = (string)($_POST['donem'] ?? '');
+    $donemAdresi = 'notlar.php?donem=' . urlencode($donem);
+
+    if ($islem === 'senaryo_sil') {
+        $s = $db->prepare('DELETE FROM senaryolar WHERE id = ? AND kullanici_id = ?');
+        $s->execute([(int)($_POST['senaryo_id'] ?? 0), $kid]);
+        mesaj($s->rowCount() ? 'Senaryo silindi.' : 'Senaryo bulunamadı.', $s->rowCount() ? 'basari' : 'hata');
+        yonlendir($donemAdresi);
+    }
+
+    $ad = trim(preg_replace('/\s+/u', ' ', (string)($_POST['ad'] ?? '')));
+    $gelen = json_decode((string)($_POST['degerler'] ?? ''), true);
+    // Yalnızca bu dönemde kullanıcıya ait, finali girilmemiş ders kayıtları kabul edilir
+    $uygun = [];
+    foreach ($kayitlar as $k) {
+        if ($k['donem'] === $donem && $k['final'] === null && $k['butunleme'] === null) {
+            $uygun[(int)$k['kayit_id']] = true;
+        }
+    }
+    $degerler = [];
+    foreach (is_array($gelen) ? $gelen : [] as $kayitId => $deger) {
+        $v = notDegeri((string)$deger);
+        if (isset($uygun[(int)$kayitId]) && $v !== null && $v !== false) {
+            $degerler[(int)$kayitId] = $v;
+        }
+    }
+
+    $hata = null;
+    if ($ad === '' || mb_strlen($ad) > 60) {
+        $hata = 'Senaryo adı 1-60 karakter olmalı.';
+    } elseif (!$degerler) {
+        $hata = 'Kaydetmek için en az bir dersin Beklenen kutusuna 0-100 arası bir not yaz.';
+    }
+    if (!$hata) {
+        $s = $db->prepare('SELECT id FROM senaryolar WHERE kullanici_id = ? AND donem = ? AND ad = ?');
+        $s->execute([$kid, $donem, $ad]);
+        $senaryoId = $s->fetchColumn();
+        if (!$senaryoId) {
+            $s = $db->prepare('SELECT COUNT(*) FROM senaryolar WHERE kullanici_id = ? AND donem = ?');
+            $s->execute([$kid, $donem]);
+            if ($s->fetchColumn() >= SENARYO_SINIRI) {
+                $hata = 'Bir dönem için en fazla ' . SENARYO_SINIRI . ' senaryo kaydedilebilir. Önce birini sil.';
+            }
+        }
+    }
+    if ($hata) {
+        mesaj($hata, 'hata');
+        yonlendir($donemAdresi . '#senaryolar');
+    }
+
+    $db->beginTransaction();
+    if ($senaryoId) {
+        $db->prepare('DELETE FROM senaryo_notlari WHERE senaryo_id = ?')->execute([$senaryoId]);
+    } else {
+        $db->prepare('INSERT INTO senaryolar (kullanici_id, donem, ad) VALUES (?, ?, ?)')->execute([$kid, $donem, $ad]);
+        $senaryoId = $db->lastInsertId();
+    }
+    $ekle = $db->prepare('INSERT INTO senaryo_notlari (senaryo_id, ogrenci_ders_id, final) VALUES (?, ?, ?)');
+    foreach ($degerler as $kayitId => $v) {
+        $ekle->execute([$senaryoId, $kayitId, $v]);
+    }
+    $db->commit();
+    mesaj('"' . $ad . '" senaryosu ' . count($degerler) . ' dersle kaydedildi.');
+    yonlendir($donemAdresi . '&senaryo=' . $senaryoId . '#senaryolar');
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrfKontrol();
     $gelen = $_POST['notlar'] ?? [];
@@ -99,6 +172,23 @@ foreach ($digerSon as $k) {
     $digerAkts += $k['akts'];
     $digerAgirlik += $k['akts'] * $k['katsayi'];
 }
+
+// Bu dönemin senaryoları (yüklenince Beklenen kutularını doldurur)
+$s = $db->prepare('SELECT s.id, s.ad, sn.ogrenci_ders_id, sn.final
+                   FROM senaryolar s LEFT JOIN senaryo_notlari sn ON sn.senaryo_id = s.id
+                   WHERE s.kullanici_id = ? AND s.donem = ? ORDER BY s.ad');
+$s->execute([$kid, $seciliDonem]);
+$senaryolar = [];
+foreach ($s->fetchAll() as $r) {
+    $senaryolar[$r['id']]['id'] = (int)$r['id'];
+    $senaryolar[$r['id']]['ad'] = $r['ad'];
+    $senaryolar[$r['id']]['degerler'] = $senaryolar[$r['id']]['degerler'] ?? new stdClass();
+    if ($r['ogrenci_ders_id'] !== null) {
+        $senaryolar[$r['id']]['degerler']->{$r['ogrenci_ders_id']} = (float)$r['final'];
+    }
+}
+$senaryolar = array_values($senaryolar);
+$finalsizDers = count(array_filter($donemKayitlari, function ($k) { return $k['final'] === null && $k['butunleme'] === null; }));
 
 $kurallar = [
     'harfler'   => HARF_TABLOSU,
@@ -179,7 +269,7 @@ require 'header.php';
                 $durum = $k['harf'] ? dersDurumu($k['harf'], $donemTamam ? $ano : null) : '–';
                 $id = (int)$k['kayit_id'];
             ?>
-                <tr data-not-satiri data-akts="<?= (int)$k['akts'] ?>"
+                <tr data-not-satiri data-akts="<?= (int)$k['akts'] ?>" data-kayit-id="<?= $id ?>"
                     data-agirlik-vize="<?= $k['agirlik']['vize'] ?>" data-agirlik-odev="<?= $k['agirlik']['odev'] ?>" data-agirlik-final="<?= $k['agirlik']['final'] ?>">
                     <td><strong><?= e($k['ders_kodu']) ?></strong><br><small><?= e($k['ders_adi']) ?></small>
                         <br><a href="notlar.php?donem=<?= e(urlencode($seciliDonem)) ?>&amp;oran=<?= $id ?>#oran-formu"
@@ -216,6 +306,67 @@ require 'header.php';
         <span class="ipucu">✕: o harf notu artık mümkün değil. DC, dönem ortalaması 2,50 ve üzerindeyse geçer sayılır.</span>
     </div>
 </form>
+
+<?php if ($finalsizDers): ?>
+<section class="kart" id="senaryolar" data-senaryolar>
+    <h2>Senaryolar</h2>
+    <p class="ipucu" style="margin-top:0">Finali henüz girilmemiş <?= $finalsizDers ?> ders için <strong>Beklenen</strong> kutularını doldurup ortalamanın nasıl değişeceğini dene.
+        Senaryolar gerçek notlarını değiştirmez.</p>
+
+    <div class="senaryo-satir">
+        <span class="senaryo-etiket">Hızlı doldur</span>
+        <?php foreach ([50, 60, 70, 80, 90] as $n): ?>
+            <button type="button" class="dugme dugme-ikincil dugme-kucuk" data-hizli-not="<?= $n ?>">Hepsi <?= $n ?></button>
+        <?php endforeach; ?>
+        <button type="button" class="dugme dugme-ikincil dugme-kucuk" data-hizli-not="">Temizle</button>
+    </div>
+
+    <div class="senaryo-satir">
+        <span class="senaryo-etiket">Hedef</span>
+        <select data-hedef-tur aria-label="Hedef ortalama türü">
+            <option value="ano">Dönem ortalaması (ANO)</option>
+            <option value="agno">Genel ortalama (AGNO)</option>
+        </select>
+        <span>en az</span>
+        <input type="number" data-hedef-deger min="0" max="4" step="0.01" value="3.00" class="girdi-kisa" aria-label="Hedef ortalama">
+        <button type="button" class="dugme dugme-ikincil dugme-kucuk" data-hedef-hesapla>Gereken finali bul</button>
+    </div>
+    <p class="ipucu" data-hedef-sonuc></p>
+
+    <div class="senaryo-satir">
+        <span class="senaryo-etiket">Kayıtlı</span>
+        <?php if ($senaryolar): ?>
+            <select data-senaryo-sec aria-label="Kayıtlı senaryo">
+                <option value="">Senaryo seç…</option>
+                <?php foreach ($senaryolar as $sn): ?>
+                    <option value="<?= $sn['id'] ?>" <?= (int)($_GET['senaryo'] ?? 0) === $sn['id'] ? 'selected' : '' ?>><?= e($sn['ad']) ?></option>
+                <?php endforeach; ?>
+            </select>
+            <form method="post" data-onay="Seçili senaryo silinsin mi?" data-senaryo-sil-formu hidden>
+                <?= csrfAlan() ?>
+                <input type="hidden" name="islem" value="senaryo_sil">
+                <input type="hidden" name="donem" value="<?= e($seciliDonem) ?>">
+                <input type="hidden" name="senaryo_id" value="">
+                <button type="submit" class="dugme dugme-tehlike dugme-kucuk">Sil</button>
+            </form>
+        <?php else: ?>
+            <span class="soluk">Henüz kayıtlı senaryo yok.</span>
+        <?php endif; ?>
+    </div>
+
+    <form method="post" class="senaryo-satir" data-senaryo-kaydet-formu>
+        <?= csrfAlan() ?>
+        <input type="hidden" name="islem" value="senaryo_kaydet">
+        <input type="hidden" name="donem" value="<?= e($seciliDonem) ?>">
+        <input type="hidden" name="degerler" value="">
+        <span class="senaryo-etiket">Kaydet</span>
+        <input type="text" name="ad" maxlength="60" required placeholder="Senaryo adı, ör. İyimser" aria-label="Senaryo adı">
+        <button type="submit" class="dugme dugme-kucuk">Beklenenleri senaryo olarak kaydet</button>
+    </form>
+    <p class="ipucu">Aynı adla kaydedersen o senaryo güncellenir. Bir dönemde en fazla <?= SENARYO_SINIRI ?> senaryo tutulur.</p>
+</section>
+<script>window.NOT_SENARYOLARI = <?= json_encode($senaryolar, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;</script>
+<?php endif; ?>
 <?php endif; ?>
 
 <?php if ($oranKaydi && $oranKaydi['donem'] === $seciliDonem): $a = $oranKaydi['agirlik']; ?>

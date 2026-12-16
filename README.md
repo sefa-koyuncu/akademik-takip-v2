@@ -12,6 +12,7 @@
 - **Dersler:** Ders ekleme, güncelleme ve silme. Dersler ortak bir havuzda tutulur, öğrenciler dönem bazında derslere kaydolur. Öğrenci kendi kaydının dönemini değiştirebilir; ortak ders adı ve AKTS'yi yalnızca yönetici değiştirebilir.
 - **Yönetim (yalnızca yönetici):** Ders havuzunu düzenleme, hiçbir öğrencinin almadığı dersleri silme, kullanıcıları listeleme, yönetici yetkisi verip alma ve öğrenci hesaplarını silme. Silmeden önce silinecek veriler gösterilir, onay için öğrenci numarası yazılır. Yönetici kendi yetkisini alamaz, kendini ya da başka bir yöneticiyi buradan silemez; tek yönetici hesabını silemez.
 - **Notlar:** Vize, ödev, final ve bütünleme notları girilir. Başarı notu, harf notu ve ders durumu otomatik hesaplanır.
+- **Not senaryoları:** Finali girilmemiş dersler için "Beklenen" final notları denenir: tek tıkla hepsini 50-90 yapma, hedef ANO/AGNO için her dersten en az kaç alınması gerektiğini bulma ve senaryoları adıyla kaydedip yükleme (dönem başına en fazla 10). Senaryolar gerçek notları değiştirmez.
 - **OBS'den aktarma:** OBS'deki "Özet Not Durumu" tablosu kopyalanıp yapıştırılır; dönem, dersler ve notlar ayrıştırılıp önizleme tablosunda gösterilir, öğrenci kontrol edip kaydeder. Ödev, Kısa Sınav ve Proje notları Ödev alanına yazılır (birden fazlaysa ortalaması alınır). Boş bırakılan not mevcut değeri silmez; bir satırda hata varsa hiçbir şey kaydedilmez. Metin hiçbir yere gönderilmez.
 - **Finalden kaç almalıyım?** Vize ve ödev notuna göre her harf notu için finalden alınması gereken en düşük not gösterilir.
 - **Tahmini ortalama:** Beklenen final notları girilerek dönem ortalamasının (ANO) ve genel ortalamanın (AGNO) nasıl değişeceği görülür.
@@ -82,6 +83,7 @@ Gereksinimler: PHP 7.3 veya üzeri (`pdo_mysql` eklentisi açık), MySQL 8.
 ALTER TABLE kullanicilar ADD COLUMN rol ENUM('ogrenci','yonetici') NOT NULL DEFAULT 'ogrenci' AFTER sifre_hash;
 ```
 Şifre sıfırlama tablosu yoksa `database.sql` dosyasındaki `CREATE TABLE sifre_sifirlama` komutunu çalıştırın.
+Senaryo tabloları yoksa `database.sql` dosyasındaki `CREATE TABLE senaryolar` ve `CREATE TABLE senaryo_notlari` komutlarını çalıştırın.
 Ders başına not oranları yoksa:
 ```sql
 ALTER TABLE ogrenci_dersler ADD agirlik_vize DECIMAL(5,2) NOT NULL DEFAULT 37.50,

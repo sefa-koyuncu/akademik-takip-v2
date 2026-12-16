@@ -165,6 +165,10 @@ input:disabled { background: var(--girdi-pasif); color: var(--soluk); }
 .oran-ozel { color: var(--sari-metin); background: var(--sari-arka); border: 1px solid var(--sari-cerceve); border-radius: 4px; padding: 0 .3rem; }
 .oran-girdiler { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; }
 .hata-metni { color: var(--kirmizi); }
+.senaryo-satir { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: .7rem 0 0; }
+.senaryo-satir form:not([hidden]) { display: contents; }
+.senaryo-satir input[type="text"] { flex: 1 1 14rem; max-width: 20rem; }
+.senaryo-etiket { font-weight: 600; min-width: 6.5rem; }
 .baslik-islemler { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
 .adimlar { margin: 0 0 1rem; padding-left: 1.25rem; color: var(--soluk); }
 textarea { font-family: ui-monospace, Consolas, monospace; font-size: .85rem; resize: vertical; }

@@ -323,10 +323,114 @@ function notHesaplayici() {
         } else {
             uyari.hidden = true;
         }
+        return { ano: anoTahmin, agno: agnoTahmin };
     }
 
     document.querySelectorAll('.not-girdi').forEach(function (girdi) {
         girdi.addEventListener('input', hesapla);
     });
     hesapla();
+    senaryoAraclari(satirlar, hesapla, yaz);
+}
+
+// Notlar sayfası "Senaryolar" kutusu: hızlı doldurma, hedef ortalama ve kayıtlı senaryolar.
+// Yalnızca finali girilmemiş derslerin Beklenen kutularıyla çalışır; gerçek notlara dokunmaz.
+function senaryoAraclari(satirlar, hesapla, yaz) {
+    var kutu = document.querySelector('[data-senaryolar]');
+    if (!kutu) {
+        return;
+    }
+    var senaryolar = window.NOT_SENARYOLARI || [];
+
+    function beklenenler() {
+        var liste = [];
+        satirlar.forEach(function (satir) {
+            var girdi = satir.querySelector('[data-alan="beklenen"]');
+            if (!girdi.disabled) {
+                liste.push({ id: satir.getAttribute('data-kayit-id'), girdi: girdi });
+            }
+        });
+        return liste;
+    }
+
+    function hepsiniDoldur(deger) {
+        beklenenler().forEach(function (b) { b.girdi.value = deger; });
+        return hesapla();
+    }
+
+    // Hızlı doldur
+    kutu.querySelectorAll('[data-hizli-not]').forEach(function (dugme) {
+        dugme.addEventListener('click', function () {
+            hepsiniDoldur(dugme.getAttribute('data-hizli-not'));
+            sonucYaz('');
+        });
+    });
+
+    // Hedef ortalama: finali olmayan her dersten aynı X notu alınırsa hedefe ulaşılan en küçük X
+    var sonuc = kutu.querySelector('[data-hedef-sonuc]');
+    function sonucYaz(metin, hata) {
+        sonuc.textContent = metin;
+        sonuc.classList.toggle('hata-metni', !!hata);
+    }
+    kutu.querySelector('[data-hedef-hesapla]').addEventListener('click', function () {
+        var tur = kutu.querySelector('[data-hedef-tur]').value;
+        var hedef = parseFloat(String(kutu.querySelector('[data-hedef-deger]').value).replace(',', '.'));
+        if (isNaN(hedef) || hedef < 0 || hedef > 4) {
+            sonucYaz('Hedef 0,00 ile 4,00 arasında olmalı.', true);
+            return;
+        }
+        var onceki = beklenenler().map(function (b) { return b.girdi.value; });
+        for (var x = 0; x <= 100; x++) {
+            var o = hepsiniDoldur(x)[tur];
+            if (o !== null && o >= hedef - 1e-9) {
+                sonucYaz('Finali olmayan her dersten en az ' + x + ' alırsan ' + tur.toUpperCase() + ' ' + yaz(o) +
+                    ' olur. Beklenen kutuları buna göre dolduruldu.');
+                return;
+            }
+        }
+        beklenenler().forEach(function (b, i) { b.girdi.value = onceki[i]; });
+        hesapla();
+        sonucYaz('Her dersten 100 alsan bile ' + tur.toUpperCase() + ' ' + yaz(hedef) + ' olmuyor. ' +
+            '(Vizesi ya da ödevi girilmemiş dersler hesaba katılamaz.)', true);
+    });
+
+    // Kayıtlı senaryoyu yükle / sil
+    var secim = kutu.querySelector('[data-senaryo-sec]');
+    var silFormu = kutu.querySelector('[data-senaryo-sil-formu]');
+    function senaryoYukle() {
+        var sn = senaryolar.filter(function (s) { return String(s.id) === secim.value; })[0];
+        silFormu.hidden = !sn;
+        if (!sn) {
+            return;
+        }
+        silFormu.querySelector('[name="senaryo_id"]').value = sn.id;
+        beklenenler().forEach(function (b) {
+            b.girdi.value = Object.prototype.hasOwnProperty.call(sn.degerler, b.id) ? sn.degerler[b.id] : '';
+        });
+        hesapla();
+        sonucYaz('"' + sn.ad + '" senaryosu yüklendi.');
+    }
+    if (secim) {
+        secim.addEventListener('change', senaryoYukle);
+        if (secim.value) {
+            senaryoYukle();
+        }
+    }
+
+    // Kaydederken Beklenen kutularındaki değerleri gönder
+    var kaydetFormu = kutu.querySelector('[data-senaryo-kaydet-formu]');
+    kaydetFormu.addEventListener('submit', function (olay) {
+        var degerler = {};
+        beklenenler().forEach(function (b) {
+            if (b.girdi.value.trim() !== '') {
+                degerler[b.id] = b.girdi.value.trim();
+            }
+        });
+        if (!Object.keys(degerler).length) {
+            olay.preventDefault();
+            sonucYaz('Önce en az bir dersin Beklenen kutusuna not yaz.', true);
+            return;
+        }
+        kaydetFormu.querySelector('[name="degerler"]').value = JSON.stringify(degerler);
+    });
 }
