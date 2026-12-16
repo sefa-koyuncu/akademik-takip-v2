@@ -25,8 +25,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!filter_var($form['email'], FILTER_VALIDATE_EMAIL)) {
         $hatalar[] = 'Geçerli bir e-posta adresi girin.';
     }
-    if (strlen($sifre) < 6) {
-        $hatalar[] = 'Şifre en az 6 karakter olmalı.';
+    if ($h = sifreHatasi($sifre)) {
+        $hatalar[] = $h;
     }
     if ($sifre !== $sifreTekrar) {
         $hatalar[] = 'Şifreler eşleşmiyor.';
@@ -70,10 +70,11 @@ require 'header.php';
             <input type="email" name="email" value="<?= e($form['email']) ?>" required>
         </label>
         <label>Şifre
-            <input type="password" name="sifre" required minlength="6">
+            <input type="password" name="sifre" required <?= sifreAlanOzellikleri() ?>>
+            <small class="ipucu"><?= e(SIFRE_KURALI) ?></small>
         </label>
         <label>Şifre (tekrar)
-            <input type="password" name="sifre_tekrar" required minlength="6" data-esles="sifre">
+            <input type="password" name="sifre_tekrar" required autocomplete="new-password" data-esles="sifre">
         </label>
         <button type="submit" class="dugme">Kayıt Ol</button>
     </form>

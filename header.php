@@ -8,6 +8,7 @@ $menu = [
     'odevler.php'  => 'Ödevler',
     'sinavlar.php' => 'Sınavlar',
     'plan.php'     => 'Çalışma Planı',
+    'profil.php'   => 'Profil',
 ];
 ?>
 <!DOCTYPE html>

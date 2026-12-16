@@ -184,3 +184,23 @@ function notDegeri($deger)
     }
     return round((float)$deger, 2);
 }
+
+// Şifre kuralı: en az 8 karakter, en az bir harf ve bir rakam.
+// Kayıt ve şifre değiştirme aynı kuralı kullanır; eski şifrelerle giriş etkilenmez.
+const SIFRE_KURALI = 'En az 8 karakter, en az bir harf ve bir rakam.';
+const SIFRE_DESENI = '(?=.*\p{L})(?=.*\d).{8,}'; // HTML pattern özelliği için
+
+// Şifre kurala uymuyorsa hata metnini, uyuyorsa null döner
+function sifreHatasi($sifre)
+{
+    if (mb_strlen($sifre) < 8 || !preg_match('/\p{L}/u', $sifre) || !preg_match('/\d/', $sifre)) {
+        return 'Şifre kurala uymuyor: ' . SIFRE_KURALI;
+    }
+    return null;
+}
+
+// Kayıt ve profil formlarındaki şifre alanı için ortak HTML özellikleri
+function sifreAlanOzellikleri()
+{
+    return 'minlength="8" pattern="' . e(SIFRE_DESENI) . '" title="' . e(SIFRE_KURALI) . '" autocomplete="new-password"';
+}

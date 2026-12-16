@@ -6,7 +6,8 @@
 
 ## Özellikler
 
-- **Kullanıcı kaydı ve girişi:** Session tabanlı oturum yönetimi. Şifreler `password_hash` ile saklanır.
+- **Kullanıcı kaydı ve girişi:** Session tabanlı oturum yönetimi. Şifreler `password_hash` ile saklanır. Şifre en az 8 karakter olmalı, en az bir harf ve bir rakam içermelidir.
+- **Profil:** Ad soyad ve e-posta güncellenir. Şifre, mevcut şifre doğrulanarak değiştirilir.
 - **Dersler:** Ders ekleme, güncelleme ve silme. Dersler ortak bir havuzda tutulur, öğrenciler dönem bazında derslere kaydolur.
 - **Notlar:** Vize, ödev, final ve bütünleme notları girilir. Başarı notu, harf notu ve ders durumu otomatik hesaplanır.
 - **Finalden kaç almalıyım?** Vize ve ödev notuna göre her harf notu için finalden alınması gereken en düşük not gösterilir.
@@ -74,6 +75,7 @@ hesaplama.php       Not ve ortalama hesaplama kuralları
 header.php          Ortak üst kısım ve menü
 footer.php          Ortak alt kısım
 giris.php / kayit.php / cikis.php
+profil.php          Profil bilgileri ve şifre değiştirme
 panel.php           Özet ekranı
 dersler.php         Ders yönetimi
 notlar.php          Not girişi ve hesaplamalar
