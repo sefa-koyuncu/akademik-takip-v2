@@ -220,19 +220,6 @@ function saatGecerli($s)
     return (bool)preg_match('/^([01][0-9]|2[0-3]):[0-5][0-9]$/', $s);
 }
 
-// Formdan gelen not değerini 0-100 arası sayıya ya da null'a çevirir
-function notDegeri($deger)
-{
-    $deger = trim(str_replace(',', '.', (string)$deger));
-    if ($deger === '') {
-        return null;
-    }
-    if (!is_numeric($deger) || $deger < 0 || $deger > 100) {
-        return false;
-    }
-    return round((float)$deger, 2);
-}
-
 // Şifre kuralı: en az 8 karakter, en az bir harf ve bir rakam.
 // Kayıt ve şifre değiştirme aynı kuralı kullanır; eski şifrelerle giriş etkilenmez.
 const SIFRE_KURALI = 'En az 8 karakter, en az bir harf ve bir rakam.';

@@ -1,4 +1,36 @@
 // Akademik Takip - istemci tarafı etkileşimler
+
+// Not hesabı: hesaplama.php ile aynı kurallar (testler/ klasöründeki testler ikisini karşılaştırır).
+// A: oranlar 0-1 aralığında {vize, odev, final}; oranı 0 olan not gerekmez.
+var NotHesap = {
+    harfBul: function (harfler, puan) {
+        for (var i = 0; i < harfler.length; i++) {
+            if (puan >= harfler[i][0]) {
+                return { harf: harfler[i][1], katsayi: harfler[i][2] };
+            }
+        }
+        return { harf: 'FF', katsayi: 0 };
+    },
+
+    basari: function (A, vize, odev, sinav) {
+        if ((vize === null && A.vize > 0) || (odev === null && A.odev > 0) || sinav === null) return null;
+        return Math.round(((vize || 0) * A.vize + (odev || 0) * A.odev + sinav * A.final) * 100) / 100;
+    },
+
+    // Her harf için [harf, gereken final] listesi; mümkün değilse gereken null. Vize/ödev eksikse null döner.
+    gerekenFinaller: function (harfler, A, vize, odev) {
+        if ((vize === null && A.vize > 0) || (odev === null && A.odev > 0)) return null;
+        var mevcut = (vize || 0) * A.vize + (odev || 0) * A.odev;
+        var liste = [];
+        harfler.forEach(function (s) {
+            if (s[0] < 55) return; // DD ve altı hedef olarak gösterilmez
+            var gereken = Math.ceil((s[0] - mevcut) / A.final - 1e-9);
+            liste.push([s[1], gereken > 100 ? null : Math.max(0, gereken)]);
+        });
+        return liste;
+    }
+};
+
 document.addEventListener('DOMContentLoaded', function () {
 
     // Mobil menü
@@ -195,19 +227,10 @@ function notHesaplayici() {
     }
 
     function harfBul(puan) {
-        for (var i = 0; i < K.harfler.length; i++) {
-            if (puan >= K.harfler[i][0]) {
-                return { harf: K.harfler[i][1], katsayi: K.harfler[i][2] };
-            }
-        }
-        return { harf: 'FF', katsayi: 0 };
+        return NotHesap.harfBul(K.harfler, puan);
     }
 
-    // A: satırın oranları (0-1). Oranı 0 olan not gerekmez.
-    function basari(A, vize, odev, sinav) {
-        if ((vize === null && A.vize > 0) || (odev === null && A.odev > 0) || sinav === null) return null;
-        return Math.round(((vize || 0) * A.vize + (odev || 0) * A.odev + sinav * A.final) * 100) / 100;
-    }
+    var basari = NotHesap.basari;
 
     function oranlar(satir) {
         return {
@@ -267,13 +290,11 @@ function notHesaplayici() {
 
             // Finalden gereken notlar
             var gerekenHucre = satir.querySelector('[data-sonuc="gereken"]');
-            if (sinav === null && (g.vize !== null || A.vize === 0) && (g.odev !== null || A.odev === 0)) {
-                var mevcut = (g.vize || 0) * A.vize + (g.odev || 0) * A.odev;
+            var gerekenler = sinav === null ? NotHesap.gerekenFinaller(K.harfler, A, g.vize, g.odev) : null;
+            if (gerekenler) {
                 var html = '';
-                K.harfler.forEach(function (s) {
-                    if (s[0] < 55) return;
-                    var gereken = Math.ceil((s[0] - mevcut) / A.final - 1e-9);
-                    html += '<span class="gereken">' + s[1] + ': ' + (gereken > 100 ? '✕' : Math.max(0, gereken)) + '</span> ';
+                gerekenler.forEach(function (s) {
+                    html += '<span class="gereken">' + s[0] + ': ' + (s[1] === null ? '✕' : s[1]) + '</span> ';
                 });
                 gerekenHucre.innerHTML = html;
             } else {

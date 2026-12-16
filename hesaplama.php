@@ -289,3 +289,16 @@ function ortalamaGoster($deger)
 {
     return ($deger === null) ? '–' : number_format($deger, 2, ',', '');
 }
+
+// Formdan gelen not değerini 0-100 arası sayıya ya da null'a çevirir; geçersizse false döner
+function notDegeri($deger)
+{
+    $deger = trim(str_replace(',', '.', (string)$deger));
+    if ($deger === '') {
+        return null;
+    }
+    if (!is_numeric($deger) || $deger < 0 || $deger > 100) {
+        return false;
+    }
+    return round((float)$deger, 2);
+}

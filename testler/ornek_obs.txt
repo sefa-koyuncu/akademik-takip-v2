@@ -1,0 +1,34 @@
+Dönem
+
+2026-2027 Güz
+Özet Not Durumu
+BIL119(1) - BİLGİSAYAR MÜHENDİSLİĞİNE GİRİŞ | Ort: - Not: - Durumu: Sonuçlandırılmadı
+Vize	64	08.12.2026	58.20	
+Ödev	--	--	--	
+BIL201(1) - VERİ YAPILARI | Ort: - Not: - Durumu: Sonuçlandırılmadı
+Vize	47	16.12.2026	39.85	
+Ödev	--	--	--	
+BIL203(1) - NESNE YÖNELİMLİ PROGRAMLAMA | Ort: - Not: - Durumu: Sonuçlandırılmadı
+Vize	73	01.12.2026	52.10	
+Kısa Snv	--	--	--	
+BIL205(1) - LOJİK DEVRELER VE TASARIMI | Ort: - Not: - Durumu: Sonuçlandırılmadı
+Vize	58	15.12.2026	61.44	
+Kısa Snv	--	--	--	
+BIL217(1) - DİFERANSİYEL DENKLEMLER | Ort: - Not: - Durumu: Sonuçlandırılmadı
+Vize	66	29.11.2026	48.30	
+Kısa Snv	85	29.11.2026	79.12	
+BIL301(1) - BİLGİSAYAR MİMARİSİ VE ORGANİZASYONU | Ort: - Not: - Durumu: Sonuçlandırılmadı
+Vize	39	16.12.2026	44.75	
+Kısa Snv	--	--	--	
+BIL303(1) - İŞLETİM SİSTEMLERİ | Ort: - Not: - Durumu: Sonuçlandırılmadı
+Vize	--	--	--	
+Ödev	--	--	--	
+BIL305(1) - VERİTABANI SİSTEMLERİ | Ort: - Not: - Durumu: Sonuçlandırılmadı
+Vize	81	01.12.2026	55.06	
+Kısa Snv	70	27.11.2026	68.90	
+BIL329(1) - MOBİL PROGRAMLAMA (5YY TSD) | Ort: - Not: - Durumu: Sonuçlandırılmadı
+Vize	92	03.11.2026	70.33	
+Proje	--	--	--	
+BIL331(1) - WEB PROGRAMLAMA (5YY TSD) | Ort: - Not: - Durumu: Sonuçlandırılmadı
+Vize	57	18.11.2026	66.48	
+Kısa Snv	78	18.11.2026	71.25	

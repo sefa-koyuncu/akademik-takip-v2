@@ -115,7 +115,21 @@ plan.php            Haftalık çalışma planı
 css/style.css       Stil dosyası
 js/app.js           Canlı not hesaplama ve arayüz etkileşimleri
 database.sql        Veritabanı şeması
+testler/            Otomatik testler (aşağıya bakın)
 ```
+
+## Testler
+
+Not hesabı, ortalamalar, oranlar ve OBS aktarma için otomatik testler vardır; veritabanı gerektirmez.
+`web` klasöründe şunu çalıştırın:
+
+```
+php testler/calistir.php
+```
+
+Node.js kuruluysa `js/app.js` içindeki canlı hesaplamanın PHP ile aynı sonucu verdiği de yüzlerce örnek notla karşılaştırılır.
+Bir şey bozulursa hangi kontrolün başarısız olduğu yazılır ve komut hata koduyla biter. Not hesabında bir değişiklik yaptıktan sonra çalıştırın.
+Test dosyaları tarayıcıdan açılamaz.
 
 ## Geliştirici
 
