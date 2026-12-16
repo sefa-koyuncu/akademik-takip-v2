@@ -91,3 +91,14 @@ CREATE TABLE calisma_planlari (
   FOREIGN KEY (kullanici_id) REFERENCES kullanicilar(id) ON DELETE CASCADE,
   FOREIGN KEY (ders_id)      REFERENCES dersler(id)      ON DELETE SET NULL
 ) ENGINE=InnoDB;
+
+-- Şifre sıfırlama bağlantıları (tek kullanımlık, süreli).
+-- Bağlantıdaki anahtar açık saklanmaz, SHA-256 özeti tutulur.
+CREATE TABLE sifre_sifirlama (
+  id            INT AUTO_INCREMENT PRIMARY KEY,
+  kullanici_id  INT NOT NULL,
+  anahtar_hash  CHAR(64) NOT NULL UNIQUE,
+  son_kullanma  DATETIME NOT NULL,
+  olusturma     DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (kullanici_id) REFERENCES kullanicilar(id) ON DELETE CASCADE
+) ENGINE=InnoDB;

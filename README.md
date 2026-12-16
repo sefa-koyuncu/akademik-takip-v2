@@ -7,6 +7,7 @@
 ## Özellikler
 
 - **Kullanıcı kaydı ve girişi:** Session tabanlı oturum yönetimi. Şifreler `password_hash` ile saklanır. Şifre en az 8 karakter olmalı, en az bir harf ve bir rakam içermelidir.
+- **Şifremi unuttum:** Öğrenci numarası ya da e-postayla, 60 dakika geçerli tek kullanımlık sıfırlama bağlantısı istenir. Bağlantıdaki anahtar veritabanında SHA-256 özeti olarak tutulur. Hesabın kayıtlı olup olmadığı belli edilmez. Yerel geliştirmede e-postalar gönderilmez, proje klasörünün bir üstündeki `eposta_kutusu` klasörüne dosya olarak kaydedilir.
 - **Profil:** Ad soyad ve e-posta güncellenir. Şifre, mevcut şifre doğrulanarak değiştirilir. Hesap, şifre ve onayla tüm verileriyle birlikte silinebilir.
 - **Dersler:** Ders ekleme, güncelleme ve silme. Dersler ortak bir havuzda tutulur, öğrenciler dönem bazında derslere kaydolur. Öğrenci kendi kaydının dönemini değiştirebilir; ortak ders adı ve AKTS'yi yalnızca yönetici değiştirebilir.
 - **Yönetim (yalnızca yönetici):** Ders havuzunu düzenleme, hiçbir öğrencinin almadığı dersleri silme, kullanıcıları listeleme, yönetici yetkisi verip alma ve öğrenci hesaplarını silme. Silmeden önce silinecek veriler gösterilir, onay için öğrenci numarası yazılır. Yönetici kendi yetkisini alamaz, kendini ya da başka bir yöneticiyi buradan silemez; tek yönetici hesabını silemez.
@@ -52,6 +53,7 @@ Necmettin Erbakan Üniversitesi Ön Lisans ve Lisans Eğitim-Öğretim ve Sınav
 | `odevler` | Ödev ve görevler |
 | `sinavlar` | Sınav takvimi |
 | `calisma_planlari` | Kişisel çalışma planı |
+| `sifre_sifirlama` | Şifre sıfırlama bağlantıları (tek kullanımlık, süreli) |
 
 ## Kurulum
 
@@ -76,6 +78,9 @@ Gereksinimler: PHP 7.3 veya üzeri (`pdo_mysql` eklentisi açık), MySQL 8.
 ```sql
 ALTER TABLE kullanicilar ADD COLUMN rol ENUM('ogrenci','yonetici') NOT NULL DEFAULT 'ogrenci' AFTER sifre_hash;
 ```
+Şifre sıfırlama tablosu yoksa `database.sql` dosyasındaki `CREATE TABLE sifre_sifirlama` komutunu çalıştırın.
+
+Site yayına alınacaksa `db_ayar.php` içinde `SITE_ADRESI` tanımlayın (bkz. `db_ayar.ornek.php`); sıfırlama bağlantıları bu adresle oluşturulur.
 
 ## Dosya yapısı
 
@@ -85,6 +90,8 @@ hesaplama.php       Not ve ortalama hesaplama kuralları
 header.php          Ortak üst kısım ve menü
 footer.php          Ortak alt kısım
 giris.php / kayit.php / cikis.php
+sifremi_unuttum.php Şifre sıfırlama bağlantısı isteme
+sifre_sifirla.php   Bağlantıyla yeni şifre belirleme
 profil.php          Profil bilgileri, şifre değiştirme ve hesap silme
 yonetim.php         Ders havuzu ve kullanıcı yönetimi (yalnızca yönetici)
 panel.php           Özet ekranı

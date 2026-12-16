@@ -13,6 +13,14 @@ if (!file_exists(__DIR__ . '/db_ayar.php')) {
 }
 require __DIR__ . '/db_ayar.php';
 
+// E-posta ayarları db_ayar.php'de tanımlanmamışsa varsayılanlar
+if (!defined('EPOSTA_MODU')) {
+    define('EPOSTA_MODU', 'dosya');
+}
+if (!defined('SITE_ADRESI')) {
+    define('SITE_ADRESI', '');
+}
+
 // PHP varsayılan olarak UTC kullanabilir; tarihler Türkiye saatine göre hesaplanmalı
 date_default_timezone_set('Europe/Istanbul');
 
@@ -243,4 +251,41 @@ function sifreHatasi($sifre)
 function sifreAlanOzellikleri()
 {
     return 'minlength="8" pattern="' . e(SIFRE_DESENI) . '" title="' . e(SIFRE_KURALI) . '" autocomplete="new-password"';
+}
+
+// E-postalardaki bağlantılar için sitenin adresi.
+// SITE_ADRESI tanımlı değilse isteğin adresinden üretilir; bu yalnızca yerel geliştirme içindir,
+// çünkü Host başlığını istemci belirler. Site yayına alınınca SITE_ADRESI tanımlanmalıdır.
+function siteAdresi()
+{
+    if (SITE_ADRESI !== '') {
+        return rtrim(SITE_ADRESI, '/');
+    }
+    $protokol = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+    $klasor = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'])), '/');
+    return $protokol . '://' . $_SERVER['HTTP_HOST'] . $klasor;
+}
+
+// 'dosya' modunda e-postaların kaydedildiği klasör (web klasörünün dışında, tarayıcıdan açılamaz)
+function epostaKlasoru()
+{
+    return dirname(__DIR__) . DIRECTORY_SEPARATOR . 'eposta_kutusu';
+}
+
+// E-posta gönderir. Şimdilik yalnızca 'dosya' modu var: e-posta, gerçek gönderim yerine
+// epostaKlasoru() içine .txt olarak yazılır. Başarılıysa true döner.
+function epostaGonder($alici, $konu, $metin)
+{
+    if (EPOSTA_MODU !== 'dosya') {
+        error_log('Desteklenmeyen EPOSTA_MODU: ' . EPOSTA_MODU);
+        return false;
+    }
+    $klasor = epostaKlasoru();
+    if (!is_dir($klasor) && !mkdir($klasor, 0700, true)) {
+        error_log('E-posta klasörü oluşturulamadı: ' . $klasor);
+        return false;
+    }
+    $dosya = $klasor . DIRECTORY_SEPARATOR . date('Y-m-d_H-i-s') . '_' . bin2hex(random_bytes(3)) . '.txt';
+    $icerik = "Kime: $alici\nKonu: $konu\nTarih: " . date('d.m.Y H:i') . "\n\n" . $metin . "\n";
+    return file_put_contents($dosya, $icerik) !== false;
 }

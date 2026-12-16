@@ -46,6 +46,7 @@ require 'header.php';
         </label>
         <button type="submit" class="dugme">Giriş Yap</button>
     </form>
+    <p class="alt-baglanti"><a href="sifremi_unuttum.php">Şifremi unuttum</a></p>
     <p class="alt-baglanti">Hesabınız yok mu? <a href="kayit.php">Kayıt olun</a></p>
 </div>
 <?php require 'footer.php'; ?>
