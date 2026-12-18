@@ -110,3 +110,18 @@ CREATE TABLE IF NOT EXISTS senaryo_notlari (
   FOREIGN KEY (senaryo_id)      REFERENCES senaryolar(id)      ON DELETE CASCADE,
   FOREIGN KEY (ogrenci_ders_id) REFERENCES ogrenci_dersler(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
+
+-- 7) Ortalama krediyle ya da AKTS ile (derslerin kredisi ve kullanıcının seçimi; varsayılan kredi)
+SET @komut = (SELECT IF(COUNT(*) = 0,
+  'ALTER TABLE dersler ADD COLUMN kredi DECIMAL(4,1) NULL AFTER akts',
+  'DO 0')
+  FROM information_schema.columns
+  WHERE table_schema = DATABASE() AND table_name = 'dersler' AND column_name = 'kredi');
+PREPARE adim FROM @komut; EXECUTE adim; DEALLOCATE PREPARE adim;
+
+SET @komut = (SELECT IF(COUNT(*) = 0,
+  'ALTER TABLE kullanicilar ADD COLUMN ortalama_turu ENUM(''kredi'',''akts'') NOT NULL DEFAULT ''kredi'' AFTER rol',
+  'DO 0')
+  FROM information_schema.columns
+  WHERE table_schema = DATABASE() AND table_name = 'kullanicilar' AND column_name = 'ortalama_turu');
+PREPARE adim FROM @komut; EXECUTE adim; DEALLOCATE PREPARE adim;

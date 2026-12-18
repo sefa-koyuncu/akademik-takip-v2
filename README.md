@@ -48,7 +48,7 @@ Oranları farklı olan dersler için öğrenci, Notlar sayfasında dersin altın
 
 Puan aralıkları tam sayı olduğundan başarı notu harfe çevrilmeden önce tam sayıya yuvarlanır: ,5 ve üstü yukarı (54,5 → 55 → DC), altı aşağı (54,49 → 54 → DD). "Finalden gereken" not da bu yuvarlamaya göre hesaplanır.
 
-**Ortalama** = Σ(AKTS × katsayı) / ΣAKTS (yönetmelik: ağırlıklı not, dersin AKTS kredisi ile katsayının çarpımıdır; sonuç virgülden sonra iki haneye yuvarlanır). Genel ortalamada tekrar edilen derslerin son notu dikkate alınır.
+**Ortalama** = Σ(çarpan × katsayı) / Σçarpan, virgülden sonra iki haneye yuvarlanır. Çarpan varsayılan olarak dersin **kredisidir** (OBS ortalamaları krediyle hesaplıyor); Profil sayfasından AKTS seçilebilir (17.08.2026 sonrası yönetmelik AKTS kullanır). Kredisi bilinmeyen derslerde AKTS kullanılır ve uyarı gösterilir. Kredi transkript aktarılırken otomatik alınır ya da ders eklerken girilir. Genel ortalamada tekrar edilen derslerin son notu dikkate alınır.
 
 ## Veritabanı
 

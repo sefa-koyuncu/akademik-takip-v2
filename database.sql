@@ -15,7 +15,8 @@ CREATE TABLE kullanicilar (
   ogrenci_no    VARCHAR(20)  NOT NULL UNIQUE,
   email         VARCHAR(150) NOT NULL UNIQUE,
   sifre_hash    VARCHAR(255) NOT NULL,
-  rol           ENUM('ogrenci','yonetici') NOT NULL DEFAULT 'ogrenci', -- yönetici ortak ders havuzunu düzenler
+  rol           ENUM('ogrenci','yonetici') NOT NULL DEFAULT 'ogrenci', -- yönetici ortak ders havuzunu düzenler
+  ortalama_turu ENUM('kredi','akts') NOT NULL DEFAULT 'kredi', -- ANO/AGNO krediyle mi AKTS ile mi hesaplanır
   olusturma     DATETIME DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 
@@ -24,7 +25,8 @@ CREATE TABLE dersler (
   id         INT AUTO_INCREMENT PRIMARY KEY,
   ders_kodu  VARCHAR(20)  NOT NULL UNIQUE,
   ders_adi   VARCHAR(150) NOT NULL,
-  akts       TINYINT UNSIGNED NOT NULL
+  akts       TINYINT UNSIGNED NOT NULL,
+  kredi      DECIMAL(4,1) NULL           -- yerel kredi; transkriptten gelir, bilinmiyorsa boş
 ) ENGINE=InnoDB;
 
 -- Öğrenci-ders kayıtları (hangi öğrenci hangi dersi hangi dönem aldı)

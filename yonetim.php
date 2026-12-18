@@ -40,16 +40,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrfKontrol();
     $islem = $_POST['islem'] ?? '';
 
-    // Ortak havuzdaki dersin adını ve AKTS'sini günceller (dersi alan herkesi etkiler)
+    // Ortak havuzdaki dersin adını, AKTS'sini ve kredisini günceller (dersi alan herkesi etkiler)
     if ($islem === 'ders_guncelle') {
         $dersId = (int)($_POST['ders_id'] ?? 0);
         $ad     = trim($_POST['ders_adi'] ?? '');
         $akts   = (int)($_POST['akts'] ?? 0);
-        if ($ad === '' || $akts < 1 || $akts > 30) {
-            mesaj('Ders adı boş olamaz, AKTS 1-30 arasında olmalı.', 'hata');
+        $kredi  = krediDegeri($_POST['kredi'] ?? '');
+        if ($ad === '' || $akts < 1 || $akts > 30 || $kredi === false) {
+            mesaj('Ders adı boş olamaz, AKTS 1-30, kredi 0,5-30 arasında (ya da boş) olmalı.', 'hata');
         } else {
-            $s = $db->prepare('UPDATE dersler SET ders_adi = ?, akts = ? WHERE id = ?');
-            $s->execute([$ad, $akts, $dersId]);
+            $s = $db->prepare('UPDATE dersler SET ders_adi = ?, akts = ?, kredi = ? WHERE id = ?');
+            $s->execute([$ad, $akts, $kredi, $dersId]);
             mesaj('Ders güncellendi.');
         }
         yonlendir('yonetim.php');
@@ -115,9 +116,9 @@ if (isset($_GET['sil'])) {
 }
 
 $dersler = $db->query(
-    'SELECT d.id, d.ders_kodu, d.ders_adi, d.akts, COUNT(DISTINCT od.kullanici_id) AS ogrenci_sayisi
+    'SELECT d.id, d.ders_kodu, d.ders_adi, d.akts, d.kredi, COUNT(DISTINCT od.kullanici_id) AS ogrenci_sayisi
      FROM dersler d LEFT JOIN ogrenci_dersler od ON od.ders_id = d.id
-     GROUP BY d.id, d.ders_kodu, d.ders_adi, d.akts
+     GROUP BY d.id, d.ders_kodu, d.ders_adi, d.akts, d.kredi
      ORDER BY d.ders_kodu'
 )->fetchAll();
 
@@ -145,13 +146,14 @@ require 'header.php';
         <div class="tablo-kap">
             <table class="tablo">
                 <thead>
-                <tr><th>Kod</th><th>Ders Adı</th><th>AKTS</th><th>Öğrenci</th><th></th></tr>
+                <tr><th>Kod</th><th>Ders Adı</th><th>Kredi</th><th>AKTS</th><th>Öğrenci</th><th></th></tr>
                 </thead>
                 <tbody>
                 <?php foreach ($dersler as $d): $f = 'ders-' . (int)$d['id']; ?>
                     <tr>
                         <td><strong><?= e($d['ders_kodu']) ?></strong></td>
                         <td><input type="text" name="ders_adi" value="<?= e($d['ders_adi']) ?>" required form="<?= $f ?>" aria-label="<?= e($d['ders_kodu']) ?> ders adı"></td>
+                        <td><input type="text" inputmode="decimal" name="kredi" value="<?= $d['kredi'] === null ? '' : e(krediGoster($d['kredi'])) ?>" placeholder="?" form="<?= $f ?>" class="girdi-kisa" aria-label="<?= e($d['ders_kodu']) ?> kredi"></td>
                         <td><input type="number" name="akts" value="<?= (int)$d['akts'] ?>" min="1" max="30" required form="<?= $f ?>" class="girdi-kisa" aria-label="<?= e($d['ders_kodu']) ?> AKTS"></td>
                         <td><?= (int)$d['ogrenci_sayisi'] ?></td>
                         <td class="islemler">

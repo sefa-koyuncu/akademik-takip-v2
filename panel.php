@@ -77,7 +77,7 @@ require 'header.php';
     <div class="ozet">
         <span class="ozet-etiket">Genel ortalama (AGNO)</span>
         <span class="ozet-deger"><?= ortalamaGoster($agno) ?></span>
-        <span class="ozet-alt">AKTS ağırlıklı</span>
+        <span class="ozet-alt"><?= ortalamaTuru($db, $kid) === 'akts' ? 'AKTS' : 'Kredi' ?> ağırlıklı</span>
     </div>
     <div class="ozet">
         <span class="ozet-etiket">Yaklaşan sınav</span>
@@ -90,6 +90,15 @@ require 'header.php';
         <span class="ozet-alt"><?= $odevler ? e(kalanYazi($odevler[0]['kalan'])) : 'Hepsi tamam' ?></span>
     </div>
 </div>
+
+<?php $krediEksik = array_unique(array_column(array_filter($kayitlar, function ($k) { return $k['kredi_eksik']; }), 'ders_kodu')); ?>
+<?php if ($krediEksik): ?>
+    <div class="uyari uyari-dikkat">
+        Ortalaman krediyle hesaplanıyor ama <?= count($krediEksik) ?> dersin kredisi bilinmiyor (<?= e(implode(', ', array_slice($krediEksik, 0, 6))) ?><?= count($krediEksik) > 6 ? '…' : '' ?>);
+        bu derslerde AKTS kullanıldı, ortalama OBS'dekinden farklı çıkabilir. Transkripti aktar ya da
+        <a href="dersler.php?donem=tumu">Dersler</a> sayfasından kredisini gir.
+    </div>
+<?php endif; ?>
 
 <?php if ($dcDersler && $ano !== null && $ano < DC_ANO_SINIRI): ?>
     <div class="uyari uyari-dikkat">

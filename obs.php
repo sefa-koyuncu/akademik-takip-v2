@@ -177,7 +177,8 @@ function obsHucreler($satir, $sekmeli)
     return $hucreler;
 }
 
-// Dönüş: ['dersler' => [['kod','ad','akts','ort','harf','donem'], ...], 'uyarilar' => [...]]
+// Dönüş: ['dersler' => [['kod','ad','kredi','akts','ort','harf','donem'], ...], 'uyarilar' => [...]]
+// kredi: sayı (ör. 2 ya da 2,5) ya da null
 // ort: sayı ya da null; harf: büyük harfli metin ya da null (henüz kesinleşmemiş)
 function obsTranskriptAyristir($metin)
 {
@@ -224,6 +225,7 @@ function obsTranskriptAyristir($metin)
                 continue;
             }
             $ad   = $hucreler[$bas + 1] ?? '';
+            $kredi = str_replace(',', '.', $hucreler[$bas + 2] ?? '');
             $akts = $hucreler[$bas + 3] ?? '';
             $ort  = $hucreler[$bas + 4] ?? '';
             $harf = mb_strtoupper(strtr($hucreler[$bas + 5] ?? '', ['i' => 'İ']), 'UTF-8');
@@ -240,6 +242,7 @@ function obsTranskriptAyristir($metin)
             $sonuc['dersler'][] = [
                 'kod'   => $kodN,
                 'ad'    => $ad,
+                'kredi' => (preg_match('/^\d{1,2}(\.\d)?$/', $kredi) && (float)$kredi <= 30) ? (float)$kredi : null,
                 'akts'  => ctype_digit($akts) ? (int)$akts : null,
                 'ort'   => $ortDeger,
                 'harf'  => ($harf === '' || $harf === '-' || $harf === '--') ? null : $harf,

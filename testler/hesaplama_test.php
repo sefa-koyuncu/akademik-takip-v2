@@ -130,3 +130,28 @@ esit(notGoster(65.5), '65,5', 'tek ondalık');
 esit(notGoster(null), '–', 'boş not');
 esit(ortalamaGoster(3.5), '3,50', 'ortalama iki hane');
 esit(ortalamaGoster(null), '–', 'boş ortalama');
+
+grup('Kredi ile ortalama');
+esit(krediDegeri(''), null, 'boş kredi null');
+esit(krediDegeri('3'), 3.0, 'tam sayı kredi');
+esit(krediDegeri('2,5'), 2.5, 'virgüllü kredi');
+esit(krediDegeri('0'), false, '0 kredi geçersiz');
+esit(krediDegeri('31'), false, '30 üstü geçersiz');
+esit(krediDegeri('2,55'), false, 'iki ondalık geçersiz');
+esit(krediDegeri('abc'), false, 'yazı geçersiz');
+esit(krediGoster(2.0), '2', 'kredi gösterimi');
+esit(krediGoster(2.5), '2,5', 'ondalıklı kredi gösterimi');
+esit(krediGoster(null), '?', 'bilinmeyen kredi');
+esit(carpanBul(['kredi' => 4.0, 'akts' => 6], 'kredi'), [4.0, false], 'kredi seçiliyse kredi');
+esit(carpanBul(['kredi' => 4.0, 'akts' => 6], 'akts'), [6.0, false], 'AKTS seçiliyse AKTS');
+esit(carpanBul(['kredi' => null, 'akts' => 6], 'kredi'), [6.0, true], 'kredi bilinmiyorsa AKTS, eksik işaretli');
+esit(carpanBul(['kredi' => null, 'akts' => 6], 'akts'), [6.0, false], 'AKTS seçiliyken kredi eksikliği önemsiz');
+// Kredi ve AKTS'si farklı dersler: ortalama seçime göre değişir (uydurma örnek)
+$ornek = [['kredi' => 5.0, 'akts' => 6, 'katsayi' => 2.5], ['kredi' => 4.0, 'akts' => 6, 'katsayi' => 0.0],
+          ['kredi' => 2.0, 'akts' => 2, 'katsayi' => 3.0], ['kredi' => 3.0, 'akts' => 5, 'katsayi' => 0.5]];
+$ileTur = function ($tur) use ($ornek) {
+    return array_map(function ($d) use ($tur) { $d['carpan'] = carpanBul($d, $tur)[0]; return $d; }, $ornek);
+};
+esit(agirlikliOrtalama($ileTur('kredi')), 1.43, 'krediyle: (12,5 + 0 + 6 + 1,5) / 14 = 1,43');
+esit(agirlikliOrtalama($ileTur('akts')), 1.24, 'AKTS ile: (15 + 0 + 6 + 2,5) / 19 = 1,24');
+esit(agirlikliOrtalama([['akts' => 5, 'katsayi' => 3.0]]), 3.0, 'çarpan yoksa AKTS kullanılır (eski çağrılar)');

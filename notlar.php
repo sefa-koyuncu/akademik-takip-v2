@@ -169,8 +169,8 @@ foreach ($kayitlar as $k) {
 $digerAkts = 0;
 $digerAgirlik = 0;
 foreach ($digerSon as $k) {
-    $digerAkts += $k['akts'];
-    $digerAgirlik += $k['akts'] * $k['katsayi'];
+    $digerAkts += $k['carpan'];
+    $digerAgirlik += $k['carpan'] * $k['katsayi'];
 }
 
 // Bu dönemin senaryoları (yüklenince Beklenen kutularını doldurur)
@@ -247,6 +247,14 @@ require 'header.php';
         <p class="bos">Bu dönem için kayıtlı ders yok. Önce <a href="dersler.php">Dersler</a> sayfasından ders ekleyin ya da notlarınızı <a href="notlar_aktar.php">OBS'den aktarın</a>.</p>
     </div>
 <?php else: ?>
+<?php $krediEksik = array_unique(array_column(array_filter($kayitlar, function ($k) { return $k['kredi_eksik']; }), 'ders_kodu')); ?>
+<?php if ($krediEksik): ?>
+    <div class="uyari uyari-dikkat">
+        Ortalaman krediyle hesaplanıyor ama <?= count($krediEksik) ?> dersin kredisi bilinmiyor (<?= e(implode(', ', array_slice($krediEksik, 0, 6))) ?><?= count($krediEksik) > 6 ? '…' : '' ?>);
+        bu derslerde AKTS kullanıldı, ortalama OBS'dekinden farklı çıkabilir. Transkripti aktar ya da
+        <a href="dersler.php?donem=tumu">Dersler</a> sayfasından kredisini gir.
+    </div>
+<?php endif; ?>
 <form method="post" class="kart" id="not-formu">
     <?= csrfAlan() ?>
     <input type="hidden" name="donem" value="<?= e($seciliDonem) ?>">
@@ -260,7 +268,7 @@ require 'header.php';
         <table class="tablo not-tablosu">
             <thead>
             <tr>
-                <th>Ders</th><th>AKTS</th><th>Vize</th><th>Ödev</th><th>Final</th><th>Büt.</th>
+                <th>Ders</th><th><?= ortalamaTuru($db, $kid) === 'akts' ? 'AKTS' : 'Kredi' ?></th><th>Vize</th><th>Ödev</th><th>Final</th><th>Büt.</th>
                 <th>Beklenen</th><th>Başarı</th><th>Harf</th><th>Durum</th><th>Finalden gereken</th>
             </tr>
             </thead>
@@ -269,7 +277,7 @@ require 'header.php';
                 $durum = $k['harf'] ? dersDurumu($k['harf'], $donemTamam ? $ano : null) : '–';
                 $id = (int)$k['kayit_id'];
             ?>
-                <tr data-not-satiri data-akts="<?= (int)$k['akts'] ?>" data-kayit-id="<?= $id ?>"
+                <tr data-not-satiri data-carpan="<?= $k['carpan'] ?>" data-kayit-id="<?= $id ?>"
                     <?php if ($k['transkript']): ?>data-transkript-harf="<?= e($k['harf']) ?>" data-transkript-katsayi="<?= $k['katsayi'] ?>"<?php endif; ?>
                     data-agirlik-vize="<?= $k['agirlik']['vize'] ?>" data-agirlik-odev="<?= $k['agirlik']['odev'] ?>" data-agirlik-final="<?= $k['agirlik']['final'] ?>">
                     <td><strong><?= e($k['ders_kodu']) ?></strong><br><small><?= e($k['ders_adi']) ?></small>
@@ -278,7 +286,7 @@ require 'header.php';
                                class="oran<?= varsayilanAgirlikMi($k['agirlik']) ? '' : ' oran-ozel' ?>"
                                title="Vize / Ödev / Final oranları">Oran: <?= agirlikGoster($k['agirlik']) ?></a>
                         <?php endif; ?></td>
-                    <td><?= (int)$k['akts'] ?></td>
+                    <td><?= e(krediGoster($k['carpan'])) ?><?php if ($k['kredi_eksik']): ?><small class="soluk" title="Kredisi bilinmiyor, AKTS kullanıldı"> (AKTS)</small><?php endif; ?></td>
                     <?php if ($k['transkript']): ?>
                         <td colspan="5" class="transkript-notu">Transkriptten aktarıldı (resmi not). Değiştirmek için transkripti yeniden aktar.</td>
                     <?php else: ?>

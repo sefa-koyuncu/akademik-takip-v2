@@ -165,15 +165,17 @@ function gerekenFinaller($vize, $odev, $agirlik = null)
     return $sonuc;
 }
 
-// Ağırlıklı ortalama: Σ(AKTS × katsayı) / ΣAKTS, virgülden sonra iki haneye yuvarlanır.
-// $dersler: her biri 'akts' ve 'katsayi' içeren dizi
+// Ağırlıklı ortalama: Σ(çarpan × katsayı) / Σçarpan, virgülden sonra iki haneye yuvarlanır.
+// Çarpan, kullanıcının ayarına göre dersin kredisi ya da AKTS'sidir (kayitlariGetir 'carpan' olarak ekler).
+// $dersler: her biri 'carpan' (yoksa 'akts') ve 'katsayi' içeren dizi
 function agirlikliOrtalama(array $dersler)
 {
     $toplamAkts = 0;
     $toplamAgirlik = 0;
     foreach ($dersler as $d) {
-        $toplamAkts += $d['akts'];
-        $toplamAgirlik += $d['akts'] * $d['katsayi'];
+        $carpan = $d['carpan'] ?? $d['akts'];
+        $toplamAkts += $carpan;
+        $toplamAgirlik += $carpan * $d['katsayi'];
     }
     if ($toplamAkts == 0) {
         return null;
@@ -228,11 +230,48 @@ function varsayilanDonem()
     return ($yil - 1) . '-' . $yil . ' Yaz';
 }
 
+// Formdan gelen kredi: boşsa null, 0,5-30 arası (en fazla bir ondalık) ise sayı, değilse false
+function krediDegeri($metin)
+{
+    $metin = str_replace(',', '.', trim((string)$metin));
+    if ($metin === '') {
+        return null;
+    }
+    if (!preg_match('/^\d{1,2}(\.\d)?$/', $metin) || (float)$metin < 0.5 || (float)$metin > 30) {
+        return false;
+    }
+    return (float)$metin;
+}
+
+// Krediyi ekranda gösterir: 2 -> "2", 2.5 -> "2,5", bilinmiyorsa "?"
+function krediGoster($kredi)
+{
+    return $kredi === null ? '?' : str_replace('.', ',', (string)(float)$kredi);
+}
+
+// Ortalama türüne göre dersin çarpanı: kredi seçiliyse kredi, kredisi bilinmiyorsa AKTS (kredi_eksik işaretlenir)
+function carpanBul(array $k, $tur)
+{
+    if ($tur === 'kredi' && $k['kredi'] !== null) {
+        return [(float)$k['kredi'], false];
+    }
+    return [(float)$k['akts'], $tur === 'kredi'];
+}
+
+// Kullanıcının ortalama türü: 'kredi' (varsayılan, OBS gibi) ya da 'akts'
+function ortalamaTuru(PDO $db, $kullaniciId)
+{
+    $s = $db->prepare('SELECT ortalama_turu FROM kullanicilar WHERE id = ?');
+    $s->execute([$kullaniciId]);
+    return $s->fetchColumn() === 'akts' ? 'akts' : 'kredi';
+}
+
 // Kullanıcının tüm ders kayıtlarını notlarıyla birlikte getirir ve hesaplanan alanları ekler
 function kayitlariGetir(PDO $db, $kullaniciId)
 {
+    $tur = ortalamaTuru($db, $kullaniciId);
     $sorgu = $db->prepare(
-        'SELECT od.id AS kayit_id, od.donem, d.id AS ders_id, d.ders_kodu, d.ders_adi, d.akts,
+        'SELECT od.id AS kayit_id, od.donem, d.id AS ders_id, d.ders_kodu, d.ders_adi, d.akts, d.kredi,
                 od.agirlik_vize, od.agirlik_odev, od.agirlik_final, od.tekrar_islendi, od.tekrar_kaynak_id,
                 n.vize, n.odev, n.final, n.butunleme, n.transkript_ort, n.transkript_harf
          FROM ogrenci_dersler od
@@ -248,6 +287,8 @@ function kayitlariGetir(PDO $db, $kullaniciId)
             $k[$alan] = ($k[$alan] === null) ? null : (float)$k[$alan];
         }
         $k['akts'] = (int)$k['akts'];
+        $k['kredi'] = ($k['kredi'] === null) ? null : (float)$k['kredi'];
+        list($k['carpan'], $k['kredi_eksik']) = carpanBul($k, $tur);
         $k['agirlik'] = ['vize' => (float)$k['agirlik_vize'], 'odev' => (float)$k['agirlik_odev'],
                          'final' => (float)$k['agirlik_final']];
         $kayitlar[] = notSonucu($k);

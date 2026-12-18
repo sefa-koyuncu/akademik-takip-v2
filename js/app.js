@@ -269,7 +269,7 @@ function notHesaplayici() {
             // Transkriptten gelen kesin not: girdisi yok, harf ve katsayı sabit
             var tHarf = satir.getAttribute('data-transkript-harf');
             if (tHarf) {
-                var tAkts = parseInt(satir.getAttribute('data-akts'), 10);
+                var tAkts = parseFloat(satir.getAttribute('data-carpan')); // kredi ya da AKTS
                 var tKatsayi = parseFloat(satir.getAttribute('data-transkript-katsayi'));
                 gercekAkts += tAkts;
                 gercekAgirlik += tAkts * tKatsayi;
@@ -282,7 +282,7 @@ function notHesaplayici() {
             satir.querySelectorAll('[data-alan]').forEach(function (girdi) {
                 g[girdi.getAttribute('data-alan')] = sayi(girdi);
             });
-            var akts = parseInt(satir.getAttribute('data-akts'), 10);
+            var akts = parseFloat(satir.getAttribute('data-carpan')); // kredi ya da AKTS
             var A = oranlar(satir);
             var sinav = g.butunleme !== null ? g.butunleme : g.final;
             var kesin = basari(A, g.vize, g.odev, sinav);

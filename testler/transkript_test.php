@@ -109,3 +109,16 @@ $kayitlar = array_map('notSonucu', [
 esit(donemOrtalamasi($kayitlar, '2024-2025 Güz'), 1.6, 'ANO: (6×0 + 4×4) / 10');
 esit(donemOrtalamasi($kayitlar, '2025-2026 Güz'), 2.5, 'ANO: transkript ve hesaplanan not birlikte, finalsiz ders hariç');
 esit(genelOrtalama($kayitlar), 3.0, 'AGNO: tekrar edilen derste son (transkript) not');
+
+grup('Transkript: kredi');
+$s = obsTranskriptAyristir($ornek);
+$krediler = [];
+foreach ($s['dersler'] as $d) {
+    $krediler[$d['kod']] = $d['kredi'];
+}
+esit([$krediler['BIL101'], $krediler['BIL113'], $krediler['KRP102'], $krediler['AIT101']], [5.0, 4.0, 1.0, 2.0],
+    'kredi sütunu okunur (AKTS ile karıştırılmaz)');
+esit(count(array_filter($krediler, 'is_null')), 0, 'örnekteki her dersin kredisi var');
+$tek = "2026-2027 Güz\nDers Kodu\tDers Adı\tKredi\tAKTS\tOrt\tHarf\tZ\nZZZ101\tDENEME\t2,5\t4\t70\tCB\tZ\nZZZ102\tDENEME 2\t--\t3\t70\tCB\tZ\n";
+$s = obsTranskriptAyristir($tek);
+esit(array_column($s['dersler'], 'kredi'), [2.5, null], 'virgüllü kredi okunur, "--" boş sayılır');

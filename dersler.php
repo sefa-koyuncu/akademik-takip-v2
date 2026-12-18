@@ -7,7 +7,7 @@ $kid = kullaniciId();
 function kayitBul(PDO $db, $kayitId, $kid)
 {
     $s = $db->prepare(
-        'SELECT od.id, od.donem, d.id AS ders_id, d.ders_kodu, d.ders_adi, d.akts
+        'SELECT od.id, od.donem, d.id AS ders_id, d.ders_kodu, d.ders_adi, d.akts, d.kredi
          FROM ogrenci_dersler od JOIN dersler d ON d.id = od.ders_id
          WHERE od.id = ? AND od.kullanici_id = ?'
     );
@@ -23,6 +23,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $kod   = strtoupper(preg_replace('/\s+/', '', $_POST['ders_kodu'] ?? ''));
         $ad    = trim($_POST['ders_adi'] ?? '');
         $akts  = (int)($_POST['akts'] ?? 0);
+        $kredi = krediDegeri($_POST['kredi'] ?? ''); // isteğe bağlı; boşsa null
         $donem = $_POST['donem'] ?? '';
 
         // Ortak havuzdaki ders adı ve AKTS'yi güncellemede yalnızca yönetici değiştirebilir;
@@ -30,9 +31,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $dersBilgisiGerekli = ($islem === 'ekle' || yoneticiMi());
 
         if (($dersBilgisiGerekli && ($ad === '' || $akts < 1 || $akts > 30))
+            || $kredi === false
             || !in_array($donem, donemSecenekleri(), true)
             || ($islem === 'ekle' && !preg_match('/^[A-Z0-9]{2,20}$/', $kod))) {
-            mesaj('Lütfen ders kodu, ders adı, AKTS (1-30) ve dönem bilgilerini doğru girin.', 'hata');
+            mesaj('Lütfen ders kodu, ders adı, AKTS (1-30), kredi (0,5-30 ya da boş) ve dönem bilgilerini doğru girin.', 'hata');
             yonlendir('dersler.php');
         }
 
@@ -43,9 +45,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $s->execute([$kod]);
             $dersId = $s->fetchColumn();
             if (!$dersId) {
-                $db->prepare('INSERT INTO dersler (ders_kodu, ders_adi, akts) VALUES (?, ?, ?)')
-                   ->execute([$kod, $ad, $akts]);
+                $db->prepare('INSERT INTO dersler (ders_kodu, ders_adi, akts, kredi) VALUES (?, ?, ?, ?)')
+                   ->execute([$kod, $ad, $akts, $kredi]);
                 $dersId = $db->lastInsertId();
+            } elseif ($kredi !== null) {
+                // Havuzdaki dersin kredisi bilinmiyorsa girilen yazılır (bilineni değiştirmez)
+                $db->prepare('UPDATE dersler SET kredi = ? WHERE id = ? AND kredi IS NULL')->execute([$kredi, $dersId]);
             }
             $s = $db->prepare('SELECT COUNT(*) FROM ogrenci_dersler WHERE kullanici_id = ? AND ders_id = ? AND donem = ?');
             $s->execute([$kid, $dersId, $donem]);
@@ -66,8 +71,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 yonlendir('dersler.php');
             }
             if (yoneticiMi()) {
-                $db->prepare('UPDATE dersler SET ders_adi = ?, akts = ? WHERE id = ?')
-                   ->execute([$ad, $akts, $kayit['ders_id']]);
+                $db->prepare('UPDATE dersler SET ders_adi = ?, akts = ?, kredi = ? WHERE id = ?')
+                   ->execute([$ad, $akts, $kredi, $kayit['ders_id']]);
+            } elseif ($kredi !== null) {
+                // Öğrenci yalnızca bilinmeyen krediyi doldurabilir
+                $db->prepare('UPDATE dersler SET kredi = ? WHERE id = ? AND kredi IS NULL')->execute([$kredi, $kayit['ders_id']]);
             }
             try {
                 $db->prepare('UPDATE ogrenci_dersler SET donem = ? WHERE id = ?')->execute([$donem, $kayit['id']]);
@@ -114,7 +122,7 @@ $listelenen = array_filter($kayitlar, function ($k) use ($seciliDonem) {
     return $seciliDonem === 'tumu' || $k['donem'] === $seciliDonem;
 });
 
-$form = $duzenlenen ?: ['ders_kodu' => '', 'ders_adi' => '', 'akts' => '', 'donem' => $seciliDonem === 'tumu' ? varsayilanDonem() : $seciliDonem];
+$form = $duzenlenen ?: ['ders_kodu' => '', 'ders_adi' => '', 'akts' => '', 'kredi' => null, 'donem' => $seciliDonem === 'tumu' ? varsayilanDonem() : $seciliDonem];
 
 $sayfaBasligi = 'Dersler';
 require 'header.php';
@@ -142,6 +150,11 @@ require 'header.php';
             <input type="number" name="akts" value="<?= e($form['akts']) ?>" min="1" max="30"
                    <?= $dersBilgisiKilitli ? 'disabled' : 'required' ?>>
         </label>
+        <?php $krediKilitli = $dersBilgisiKilitli && $form['kredi'] !== null; ?>
+        <label>Kredi
+            <input type="text" inputmode="decimal" name="kredi" value="<?= $form['kredi'] === null ? '' : e(krediGoster($form['kredi'])) ?>"
+                   placeholder="ör. 3" class="girdi-kisa" <?= $krediKilitli ? 'disabled' : '' ?>>
+        </label>
         <label>Dönem
             <select name="donem">
                 <?php foreach (donemSecenekleri() as $d): ?>
@@ -155,12 +168,12 @@ require 'header.php';
         <?php endif; ?>
     </form>
     <?php if ($dersBilgisiKilitli): ?>
-        <p class="ipucu">Ders adı ve AKTS tüm öğrenciler için ortaktır, yalnızca yönetici değiştirebilir. Burada dersin dönemini değiştirebilirsin.</p>
+        <p class="ipucu">Ders adı, AKTS ve kredi tüm öğrenciler için ortaktır, yalnızca yönetici değiştirebilir. Burada dersin dönemini değiştirebilir<?= $krediKilitli ? '' : ', kredisi bilinmiyorsa girebilir' ?>sin.</p>
     <?php elseif ($duzenlenen): ?>
         <p class="ipucu">Yönetici olarak ders adını ve AKTS'yi değiştirirsen bu dersi alan tüm öğrenciler etkilenir.</p>
     <?php endif; ?>
     <?php if (!$duzenlenen): ?>
-        <p class="ipucu">Aynı ders kodu daha önce sisteme eklenmişse mevcut ders bilgileri kullanılır.</p>
+        <p class="ipucu">Aynı ders kodu daha önce sisteme eklenmişse mevcut ders bilgileri kullanılır. Kredi isteğe bağlıdır; OBS ortalaması krediyle hesaplandığı için girmen önerilir (transkriptte yazar).</p>
     <?php endif; ?>
 </section>
 
@@ -182,13 +195,14 @@ require 'header.php';
         <div class="tablo-kap">
             <table class="tablo">
                 <thead>
-                <tr><th>Kod</th><th>Ders Adı</th><th>AKTS</th><th>Dönem</th><th>Harf</th><th></th></tr>
+                <tr><th>Kod</th><th>Ders Adı</th><th>Kredi</th><th>AKTS</th><th>Dönem</th><th>Harf</th><th></th></tr>
                 </thead>
                 <tbody>
                 <?php foreach ($listelenen as $k): ?>
                     <tr>
                         <td><strong><?= e($k['ders_kodu']) ?></strong><?php if (!empty($k['tekrar_kaynak_id'])): ?> <span class="rozet" title="Kalındığı için otomatik eklendi">Tekrar</span><?php endif; ?></td>
                         <td><?= e($k['ders_adi']) ?></td>
+                        <td><?= e(krediGoster($k['kredi'])) ?></td>
                         <td><?= (int)$k['akts'] ?></td>
                         <td><?= e($k['donem']) ?></td>
                         <td><?= $k['harf'] ? '<span class="harf harf-' . e($k['harf']) . '">' . e($k['harf']) . '</span>' : '–' ?></td>

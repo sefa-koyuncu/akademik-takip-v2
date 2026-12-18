@@ -10,7 +10,7 @@ const NOT_ALANLARI = ['vize' => 'Vize', 'odev' => 'Ödev', 'final' => 'Final', '
 // Önizleme satırına havuzdaki ders ve öğrencinin o dönemdeki mevcut kaydı bilgisini ekler
 function satirZenginlestir(PDO $db, $kid, $donem, array $satir)
 {
-    $s = $db->prepare('SELECT id, ders_adi, akts FROM dersler WHERE ders_kodu = ?');
+    $s = $db->prepare('SELECT id, ders_adi, akts, kredi FROM dersler WHERE ders_kodu = ?');
     $s->execute([$satir['kod']]);
     $satir['havuz'] = $s->fetch() ?: null;
     $satir['mevcut'] = null;
@@ -71,6 +71,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 foreach ($dersler as $d) {
                     $satir = ['sec' => true, 'kod' => $d['kod'], 'ad' => $d['ad'], 'donem' => $d['donem'],
                               'akts' => $d['akts'] === null ? '' : (string)$d['akts'],
+                              'kredi' => $d['kredi'] === null ? '' : krediGoster($d['kredi']),
                               'ort' => $d['ort'] === null ? '' : notGoster($d['ort']),
                               'harf' => (string)$d['harf'], 'aciklama' => ''];
                     $satir = satirZenginlestir($db, $kid, $d['donem'], $satir);
@@ -87,6 +88,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     }
                     if ($satir['havuz'] && $d['akts'] !== null && (int)$satir['havuz']['akts'] !== $d['akts']) {
                         $not[] = 'Havuzda AKTS ' . (int)$satir['havuz']['akts'] . ', transkriptte ' . $d['akts']
+                               . '. Havuzdaki kullanılır; yalnızca yönetici değiştirebilir.';
+                    }
+                    $havuzKredi = $satir['havuz']['kredi'] ?? null;
+                    if ($havuzKredi !== null && $d['kredi'] !== null && (float)$havuzKredi !== $d['kredi']) {
+                        $not[] = 'Havuzda kredi ' . krediGoster($havuzKredi) . ', transkriptte ' . krediGoster($d['kredi'])
                                . '. Havuzdaki kullanılır; yalnızca yönetici değiştirebilir.';
                     }
                     $eskiHarf = mevcutHarf($satir['mevcut']);
@@ -141,6 +147,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                       'ad' => trim((string)($g['ad'] ?? '')), 'akts' => trim((string)($g['akts'] ?? '')),
                       'aciklama' => (string)($g['aciklama'] ?? '')];
             if ($tur === 'transkript') {
+                $satir['kredi'] = trim((string)($g['kredi'] ?? ''));
                 $satir['donem'] = (string)($g['donem'] ?? '');
                 $satir['ort'] = trim((string)($g['ort'] ?? ''));
                 $satir['harf'] = mb_strtoupper(trim((string)($g['harf'] ?? '')), 'UTF-8');
@@ -187,6 +194,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             $notlar = [];
             if ($tur === 'transkript') {
+                $kredi = krediDegeri($satir['kredi']);
+                if ($kredi === false) {
+                    $hatalar[] = $kod . ': kredi 0,5-30 arasında olmalı ya da boş bırakılmalı.';
+                }
                 $ort = notDegeri($satir['ort']);
                 if ($ort === false) {
                     $hatalar[] = $kod . ': başarı notu 0-100 arasında olmalı.';
@@ -197,7 +208,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if ($satir['harf'] === '' && $ort !== null && $ort !== false) {
                     $hatalar[] = $kod . ': başarı notu girildiyse harf de girilmeli.';
                 }
-                $notlar = ['ort' => $ort, 'harf' => $satir['harf'] === '' ? null : $satir['harf']];
+                $notlar = ['ort' => $ort, 'harf' => $satir['harf'] === '' ? null : $satir['harf'],
+                           'kredi' => $kredi === false ? null : $kredi];
             } else {
                 foreach (NOT_ALANLARI as $alan => $etiket) {
                     $v = notDegeri($satir[$alan]);
@@ -223,10 +235,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $satir = $k['satir'];
                 $dersId = $satir['havuz']['id'] ?? ($olusan[$satir['kod']] ?? null);
                 if (!$dersId) {
-                    $db->prepare('INSERT INTO dersler (ders_kodu, ders_adi, akts) VALUES (?, ?, ?)')
-                       ->execute([$satir['kod'], $satir['ad'], (int)$satir['akts']]);
+                    $db->prepare('INSERT INTO dersler (ders_kodu, ders_adi, akts, kredi) VALUES (?, ?, ?, ?)')
+                       ->execute([$satir['kod'], $satir['ad'], (int)$satir['akts'], $k['notlar']['kredi'] ?? null]);
                     $dersId = $olusan[$satir['kod']] = $db->lastInsertId();
                     $yeniDers++;
+                } elseif (($k['notlar']['kredi'] ?? null) !== null) {
+                    // Havuzdaki dersin kredisi bilinmiyorsa transkriptteki yazılır (bilineni değiştirmez)
+                    $db->prepare('UPDATE dersler SET kredi = ? WHERE id = ? AND kredi IS NULL')
+                       ->execute([$k['notlar']['kredi'], $dersId]);
                 }
                 $kayitId = $satir['mevcut']['id'] ?? null;
                 if (!$kayitId) {
@@ -314,7 +330,7 @@ require 'header.php';
     <div class="tablo-kap">
         <table class="tablo tablo-aktar">
             <thead>
-            <tr><th></th><th>Ders</th><th>Dönem</th><th>AKTS</th><th>Ort</th><th>Harf</th><th>Durum</th></tr>
+            <tr><th></th><th>Ders</th><th>Dönem</th><th>Kredi</th><th>AKTS</th><th>Ort</th><th>Harf</th><th>Durum</th></tr>
             </thead>
             <tbody>
             <?php foreach ($satirlar as $i => $s): $ad = "satir[$i]"; $eskiHarf = mevcutHarf($s['mevcut']); ?>
@@ -330,6 +346,14 @@ require 'header.php';
                         <?php if ($s['aciklama'] !== ''): ?><small class="ipucu"><?= e($s['aciklama']) ?></small><?php endif; ?>
                     </td>
                     <td><?= e($s['donem']) ?></td>
+                    <td>
+                        <?php if (($s['havuz']['kredi'] ?? null) !== null): ?>
+                            <?= e(krediGoster($s['havuz']['kredi'])) ?>
+                            <input type="hidden" name="<?= $ad ?>[kredi]" value="">
+                        <?php else: ?>
+                            <input type="text" inputmode="decimal" name="<?= $ad ?>[kredi]" value="<?= e($s['kredi']) ?>" class="girdi-kisa" aria-label="<?= e($s['kod']) ?> kredi" placeholder="?">
+                        <?php endif; ?>
+                    </td>
                     <td>
                         <?php if ($s['havuz']): ?>
                             <?= (int)$s['havuz']['akts'] ?>

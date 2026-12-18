@@ -25,6 +25,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrfKontrol();
     $islem = $_POST['islem'] ?? '';
 
+    // ANO/AGNO hesabı: kredi (OBS gibi) ya da AKTS
+    if ($islem === 'ortalama') {
+        $tur = ($_POST['ortalama_turu'] ?? '') === 'akts' ? 'akts' : 'kredi';
+        $db->prepare('UPDATE kullanicilar SET ortalama_turu = ? WHERE id = ?')->execute([$tur, $kid]);
+        mesaj('Ortalamalar artık ' . ($tur === 'akts' ? 'AKTS ile' : 'krediyle') . ' hesaplanıyor.');
+        yonlendir('profil.php');
+    }
+
     if ($islem === 'bilgi') {
         $form['ad_soyad'] = trim($_POST['ad_soyad'] ?? '');
         $form['email']    = trim($_POST['email'] ?? '');
@@ -160,6 +168,19 @@ require 'header.php';
         </form>
     </section>
 </div>
+
+<section class="kart">
+    <h2>Ortalama Hesabı</h2>
+    <?php $ortalamaTuru = ortalamaTuru($db, $kid); ?>
+    <form method="post" class="form">
+        <?= csrfAlan() ?>
+        <input type="hidden" name="islem" value="ortalama">
+        <label class="form-onay"><input type="radio" name="ortalama_turu" value="kredi" <?= $ortalamaTuru === 'kredi' ? 'checked' : '' ?>> Krediyle (OBS gibi)</label>
+        <label class="form-onay"><input type="radio" name="ortalama_turu" value="akts" <?= $ortalamaTuru === 'akts' ? 'checked' : '' ?>> AKTS ile</label>
+        <small class="ipucu">ANO ve AGNO, her dersin harf katsayısının bu değerle çarpılmasıyla hesaplanır. OBS'deki ortalamaların tutmuyorsa diğerini dene. Kredisi bilinmeyen derslerde AKTS kullanılır.</small>
+        <button type="submit" class="dugme">Kaydet</button>
+    </form>
+</section>
 
 <section class="kart kart-tehlike">
     <h2>Hesabı Sil</h2>
