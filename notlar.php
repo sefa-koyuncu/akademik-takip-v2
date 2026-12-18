@@ -65,7 +65,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($islem === 'senaryo_kaydet' || $is
     // Yalnızca bu dönemde kullanıcıya ait, finali girilmemiş ders kayıtları kabul edilir
     $uygun = [];
     foreach ($kayitlar as $k) {
-        if ($k['donem'] === $donem && $k['final'] === null && $k['butunleme'] === null) {
+        if ($k['donem'] === $donem && finalBekliyor($k)) {
             $uygun[(int)$k['kayit_id']] = true;
         }
     }
@@ -188,7 +188,7 @@ foreach ($s->fetchAll() as $r) {
     }
 }
 $senaryolar = array_values($senaryolar);
-$finalsizDers = count(array_filter($donemKayitlari, function ($k) { return $k['final'] === null && $k['butunleme'] === null; }));
+$finalsizDers = count(array_filter($donemKayitlari, 'finalBekliyor'));
 
 $kurallar = [
     'harfler'   => HARF_TABLOSU,
@@ -270,23 +270,30 @@ require 'header.php';
                 $id = (int)$k['kayit_id'];
             ?>
                 <tr data-not-satiri data-akts="<?= (int)$k['akts'] ?>" data-kayit-id="<?= $id ?>"
+                    <?php if ($k['transkript']): ?>data-transkript-harf="<?= e($k['harf']) ?>" data-transkript-katsayi="<?= $k['katsayi'] ?>"<?php endif; ?>
                     data-agirlik-vize="<?= $k['agirlik']['vize'] ?>" data-agirlik-odev="<?= $k['agirlik']['odev'] ?>" data-agirlik-final="<?= $k['agirlik']['final'] ?>">
                     <td><strong><?= e($k['ders_kodu']) ?></strong><br><small><?= e($k['ders_adi']) ?></small>
+                        <?php if (!$k['transkript']): ?>
                         <br><a href="notlar.php?donem=<?= e(urlencode($seciliDonem)) ?>&amp;oran=<?= $id ?>#oran-formu"
                                class="oran<?= varsayilanAgirlikMi($k['agirlik']) ? '' : ' oran-ozel' ?>"
-                               title="Vize / Ödev / Final oranları">Oran: <?= agirlikGoster($k['agirlik']) ?></a></td>
+                               title="Vize / Ödev / Final oranları">Oran: <?= agirlikGoster($k['agirlik']) ?></a>
+                        <?php endif; ?></td>
                     <td><?= (int)$k['akts'] ?></td>
+                    <?php if ($k['transkript']): ?>
+                        <td colspan="5" class="transkript-notu">Transkriptten aktarıldı (resmi not). Değiştirmek için transkripti yeniden aktar.</td>
+                    <?php else: ?>
                     <?php foreach (['vize', 'odev', 'final', 'butunleme'] as $alan): ?>
                         <td><input type="number" name="notlar[<?= $id ?>][<?= $alan ?>]" data-alan="<?= $alan ?>"
                                    value="<?= $k[$alan] === null ? '' : e($k[$alan] + 0) ?>" min="0" max="100" step="0.01" class="not-girdi"></td>
                     <?php endforeach; ?>
                     <td><input type="number" data-alan="beklenen" min="0" max="100" step="1" class="not-girdi beklenen" placeholder="?"></td>
+                    <?php endif; ?>
                     <td data-sonuc="basari"><?= notGoster($k['basari']) ?></td>
                     <td data-sonuc="harf"><?= $k['harf'] ? '<span class="harf harf-' . e($k['harf']) . '">' . e($k['harf']) . '</span>' : '–' ?></td>
                     <td data-sonuc="durum"><?= e($durum) ?></td>
                     <td data-sonuc="gereken">
                         <?php
-                        $gereken = ($k['final'] === null && $k['butunleme'] === null) ? gerekenFinaller($k['vize'], $k['odev'], $k['agirlik']) : null;
+                        $gereken = finalBekliyor($k) ? gerekenFinaller($k['vize'], $k['odev'], $k['agirlik']) : null;
                         if ($gereken) {
                             foreach ($gereken as $harf => $deger) {
                                 echo '<span class="gereken">' . e($harf) . ': ' . ($deger === null ? '✕' : $deger) . '</span> ';

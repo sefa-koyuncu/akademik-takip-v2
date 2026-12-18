@@ -15,7 +15,7 @@ CREATE TABLE kullanicilar (
   ogrenci_no    VARCHAR(20)  NOT NULL UNIQUE,
   email         VARCHAR(150) NOT NULL UNIQUE,
   sifre_hash    VARCHAR(255) NOT NULL,
-  rol           ENUM('ogrenci','yonetici') NOT NULL DEFAULT 'ogrenci', -- yönetici ortak ders havuzunu düzenler
+  rol           ENUM('ogrenci','yonetici') NOT NULL DEFAULT 'ogrenci', -- yönetici ortak ders havuzunu düzenler
   olusturma     DATETIME DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 
@@ -37,9 +37,15 @@ CREATE TABLE ogrenci_dersler (
   agirlik_vize  DECIMAL(5,2) NOT NULL DEFAULT 37.50,
   agirlik_odev  DECIMAL(5,2) NOT NULL DEFAULT 12.50,
   agirlik_final DECIMAL(5,2) NOT NULL DEFAULT 50.00,
+  -- Kalınan ders bir sonraki yılın aynı dönemine otomatik eklenir:
+  -- tekrar_islendi kalınan kayıtta (bir kez eklenir, öğrenci çıkarırsa tekrar eklenmez),
+  -- tekrar_kaynak_id otomatik eklenen kayıtta (hangi kayıttan kalındığı)
+  tekrar_islendi   TINYINT(1) NOT NULL DEFAULT 0,
+  tekrar_kaynak_id INT NULL,
   UNIQUE KEY uk_kayit (kullanici_id, ders_id, donem),
   FOREIGN KEY (kullanici_id) REFERENCES kullanicilar(id) ON DELETE CASCADE,
-  FOREIGN KEY (ders_id)      REFERENCES dersler(id)      ON DELETE CASCADE
+  FOREIGN KEY (ders_id)      REFERENCES dersler(id)      ON DELETE CASCADE,
+  CONSTRAINT fk_tekrar_kaynak FOREIGN KEY (tekrar_kaynak_id) REFERENCES ogrenci_dersler(id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
 -- Notlar (her kayda bir not satırı)
@@ -51,6 +57,9 @@ CREATE TABLE notlar (
   odev              DECIMAL(5,2) NULL,
   final             DECIMAL(5,2) NULL,
   butunleme         DECIMAL(5,2) NULL,
+  -- OBS transkriptinden aktarılan kesin not; doluysa harf buradan alınır
+  transkript_ort    DECIMAL(5,2) NULL,
+  transkript_harf   VARCHAR(2)   NULL,
   FOREIGN KEY (ogrenci_ders_id) REFERENCES ogrenci_dersler(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 

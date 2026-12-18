@@ -222,6 +222,7 @@ textarea { font-family: ui-monospace, Consolas, monospace; font-size: .85rem; re
 .uyari-basari { background: var(--yesil-arka); border-color: var(--yesil-cerceve); color: var(--yesil-metin); }
 .uyari-hata { background: var(--kirmizi-arka); border-color: var(--kirmizi-cerceve); color: var(--kirmizi-metin); }
 .uyari-dikkat { background: var(--sari-arka); border-color: var(--sari-cerceve); color: var(--sari-metin); }
+.uyari-bilgi { background: var(--ana-yumusak); border-color: var(--ana-cerceve); color: var(--metin); }
 
 /* Özet kartları */
 .ozet-kartlar { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 1.25rem; }
@@ -244,6 +245,7 @@ textarea { font-family: ui-monospace, Consolas, monospace; font-size: .85rem; re
 .tablo-kucuk { max-width: 480px; }
 .islemler { display: flex; gap: .35rem; justify-content: flex-end; flex-wrap: wrap; }
 .not-tablosu .not-girdi { width: 72px; padding: .4rem .45rem; }
+.transkript-notu { color: var(--soluk); font-size: .85rem; }
 .not-tablosu .beklenen { border-style: dashed; background: var(--kart-ikincil); }
 .gereken { display: inline-block; font-size: .78rem; background: var(--arka); border-radius: 6px; padding: .1rem .4rem; margin: .1rem 0; white-space: nowrap; }
 
@@ -252,7 +254,7 @@ textarea { font-family: ui-monospace, Consolas, monospace; font-size: .85rem; re
 .harf-AA, .harf-BA { background: var(--harf-iyi-arka); color: var(--harf-iyi-metin); }
 .harf-BB, .harf-CB, .harf-CC { background: var(--harf-orta-arka); color: var(--harf-orta-metin); }
 .harf-DC { background: var(--harf-dc-arka); color: var(--harf-dc-metin); }
-.harf-DD, .harf-FD, .harf-FF { background: var(--harf-kotu-arka); color: var(--harf-kotu-metin); }
+.harf-DD, .harf-FD, .harf-FF, .harf-DZ { background: var(--harf-kotu-arka); color: var(--harf-kotu-metin); }
 .harf.tahmini { opacity: .65; outline: 1px dashed currentColor; }
 
 /* Listeler */

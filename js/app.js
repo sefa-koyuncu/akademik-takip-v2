@@ -3,7 +3,9 @@
 // Not hesabı: hesaplama.php ile aynı kurallar (testler/ klasöründeki testler ikisini karşılaştırır).
 // A: oranlar 0-1 aralığında {vize, odev, final}; oranı 0 olan not gerekmez.
 var NotHesap = {
+    // Başarı notu önce tam sayıya yuvarlanır (,5 ve üstü yukarı): hesaplama.php'deki yuvarlanmisPuan ile aynı
     harfBul: function (harfler, puan) {
+        puan = Math.floor(puan + 0.5 + 1e-9);
         for (var i = 0; i < harfler.length; i++) {
             if (puan >= harfler[i][0]) {
                 return { harf: harfler[i][1], katsayi: harfler[i][2] };
@@ -24,7 +26,13 @@ var NotHesap = {
         var liste = [];
         harfler.forEach(function (s) {
             if (s[0] < 55) return; // DD ve altı hedef olarak gösterilmez
-            var gereken = Math.ceil((s[0] - mevcut) / A.final - 1e-9);
+            var gereken = Math.ceil((s[0] - 0.5 - mevcut) / A.final - 1e-9); // eşiğin 0,5 altı, yuvarlanınca yeter
+            // Başarı notu önce iki haneye yuvarlandığından sonuç bir puan kayabilir; basari ile kontrol edilir
+            var yeter = function (f) {
+                return Math.floor(NotHesap.basari(A, vize, odev, f) + 0.5 + 1e-9) >= s[0];
+            };
+            while (gereken > 0 && gereken <= 101 && yeter(gereken - 1)) gereken--;
+            while (gereken >= 0 && gereken <= 100 && !yeter(gereken)) gereken++;
             liste.push([s[1], gereken > 100 ? null : Math.max(0, gereken)]);
         });
         return liste;
@@ -258,6 +266,18 @@ function notHesaplayici() {
         var sonuclar = [];
 
         satirlar.forEach(function (satir) {
+            // Transkriptten gelen kesin not: girdisi yok, harf ve katsayı sabit
+            var tHarf = satir.getAttribute('data-transkript-harf');
+            if (tHarf) {
+                var tAkts = parseInt(satir.getAttribute('data-akts'), 10);
+                var tKatsayi = parseFloat(satir.getAttribute('data-transkript-katsayi'));
+                gercekAkts += tAkts;
+                gercekAgirlik += tAkts * tKatsayi;
+                tahminAkts += tAkts;
+                tahminAgirlik += tAkts * tKatsayi;
+                sonuclar.push({ satir: satir, harf: tHarf, tahmini: false });
+                return;
+            }
             var g = {};
             satir.querySelectorAll('[data-alan]').forEach(function (girdi) {
                 g[girdi.getAttribute('data-alan')] = sayi(girdi);
@@ -367,7 +387,7 @@ function senaryoAraclari(satirlar, hesapla, yaz) {
         var liste = [];
         satirlar.forEach(function (satir) {
             var girdi = satir.querySelector('[data-alan="beklenen"]');
-            if (!girdi.disabled) {
+            if (girdi && !girdi.disabled) {
                 liste.push({ id: satir.getAttribute('data-kayit-id'), girdi: girdi });
             }
         });

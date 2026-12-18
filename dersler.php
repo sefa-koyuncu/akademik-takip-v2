@@ -187,7 +187,7 @@ require 'header.php';
                 <tbody>
                 <?php foreach ($listelenen as $k): ?>
                     <tr>
-                        <td><strong><?= e($k['ders_kodu']) ?></strong></td>
+                        <td><strong><?= e($k['ders_kodu']) ?></strong><?php if (!empty($k['tekrar_kaynak_id'])): ?> <span class="rozet" title="Kalındığı için otomatik eklendi">Tekrar</span><?php endif; ?></td>
                         <td><?= e($k['ders_adi']) ?></td>
                         <td><?= (int)$k['akts'] ?></td>
                         <td><?= e($k['donem']) ?></td>

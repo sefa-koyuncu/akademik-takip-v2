@@ -18,7 +18,7 @@ $dcDersler = array_filter($donemKayitlari, function ($k) { return $k['harf'] ===
 // Finali henüz girilmemiş dersler için CC ve BB hedefleri
 $hedefler = [];
 foreach ($donemKayitlari as $k) {
-    if ($k['final'] === null && $k['butunleme'] === null) {
+    if (finalBekliyor($k)) {
         $hedefler[] = ['ders' => $k, 'gereken' => gerekenFinaller($k['vize'], $k['odev'], $k['agirlik'])];
     }
 }

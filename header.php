@@ -56,3 +56,6 @@ if (!empty($_SESSION['kullanici_id']) && yoneticiMi()) {
     <div class="uyari uyari-<?= e($_SESSION['mesaj']['tur']) ?>"><?= e($_SESSION['mesaj']['metin']) ?></div>
     <?php unset($_SESSION['mesaj']); ?>
 <?php endif; ?>
+<?php foreach ($_SESSION['bildirimler'] ?? [] as $b): ?>
+    <div class="uyari uyari-bilgi"><?= e($b) ?></div>
+<?php endforeach; unset($_SESSION['bildirimler']); ?>

@@ -80,6 +80,11 @@ function girisGerekli()
         header('Location: giris.php');
         exit;
     }
+    // Kalınan dersleri bir sonraki yılın aynı dönemine ekler (ya da geçilince geri çıkarır)
+    global $db;
+    foreach (tekrarDersleriniGuncelle($db, kullaniciId()) as $b) {
+        $_SESSION['bildirimler'][] = $b;
+    }
 }
 
 function kullaniciId()

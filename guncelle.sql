@@ -44,7 +44,44 @@ SET @komut = (SELECT IF(COUNT(*) = 0,
   WHERE table_schema = DATABASE() AND table_name = 'ogrenci_dersler' AND column_name = 'agirlik_final');
 PREPARE adim FROM @komut; EXECUTE adim; DEALLOCATE PREPARE adim;
 
--- 3) Şifre sıfırlama bağlantıları
+-- 3) Transkriptten aktarılan kesin notlar
+SET @komut = (SELECT IF(COUNT(*) = 0,
+  'ALTER TABLE notlar ADD COLUMN transkript_ort DECIMAL(5,2) NULL AFTER butunleme',
+  'DO 0')
+  FROM information_schema.columns
+  WHERE table_schema = DATABASE() AND table_name = 'notlar' AND column_name = 'transkript_ort');
+PREPARE adim FROM @komut; EXECUTE adim; DEALLOCATE PREPARE adim;
+
+SET @komut = (SELECT IF(COUNT(*) = 0,
+  'ALTER TABLE notlar ADD COLUMN transkript_harf VARCHAR(2) NULL AFTER transkript_ort',
+  'DO 0')
+  FROM information_schema.columns
+  WHERE table_schema = DATABASE() AND table_name = 'notlar' AND column_name = 'transkript_harf');
+PREPARE adim FROM @komut; EXECUTE adim; DEALLOCATE PREPARE adim;
+
+-- 4) Kalınan derslerin otomatik tekrarı
+SET @komut = (SELECT IF(COUNT(*) = 0,
+  'ALTER TABLE ogrenci_dersler ADD COLUMN tekrar_islendi TINYINT(1) NOT NULL DEFAULT 0 AFTER agirlik_final',
+  'DO 0')
+  FROM information_schema.columns
+  WHERE table_schema = DATABASE() AND table_name = 'ogrenci_dersler' AND column_name = 'tekrar_islendi');
+PREPARE adim FROM @komut; EXECUTE adim; DEALLOCATE PREPARE adim;
+
+SET @komut = (SELECT IF(COUNT(*) = 0,
+  'ALTER TABLE ogrenci_dersler ADD COLUMN tekrar_kaynak_id INT NULL AFTER tekrar_islendi',
+  'DO 0')
+  FROM information_schema.columns
+  WHERE table_schema = DATABASE() AND table_name = 'ogrenci_dersler' AND column_name = 'tekrar_kaynak_id');
+PREPARE adim FROM @komut; EXECUTE adim; DEALLOCATE PREPARE adim;
+
+SET @komut = (SELECT IF(COUNT(*) = 0,
+  'ALTER TABLE ogrenci_dersler ADD CONSTRAINT fk_tekrar_kaynak FOREIGN KEY (tekrar_kaynak_id) REFERENCES ogrenci_dersler(id) ON DELETE SET NULL',
+  'DO 0')
+  FROM information_schema.table_constraints
+  WHERE table_schema = DATABASE() AND table_name = 'ogrenci_dersler' AND constraint_name = 'fk_tekrar_kaynak');
+PREPARE adim FROM @komut; EXECUTE adim; DEALLOCATE PREPARE adim;
+
+-- 5) Şifre sıfırlama bağlantıları
 CREATE TABLE IF NOT EXISTS sifre_sifirlama (
   id            INT AUTO_INCREMENT PRIMARY KEY,
   kullanici_id  INT NOT NULL,
@@ -54,7 +91,7 @@ CREATE TABLE IF NOT EXISTS sifre_sifirlama (
   FOREIGN KEY (kullanici_id) REFERENCES kullanicilar(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
--- 4) Not senaryoları
+-- 6) Not senaryoları
 CREATE TABLE IF NOT EXISTS senaryolar (
   id            INT AUTO_INCREMENT PRIMARY KEY,
   kullanici_id  INT NOT NULL,

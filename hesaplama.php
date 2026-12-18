@@ -67,6 +67,20 @@ const HARF_TABLOSU = [
     [0,  'FF', 0.00],
 ];
 
+// Transkriptte görülebilen ve ortalamaya giren harfler: tablodakiler + DZ (devamsızlık, katsayı 0)
+function transkriptKatsayisi($harf)
+{
+    if ($harf === 'DZ') {
+        return 0.0;
+    }
+    foreach (HARF_TABLOSU as $satir) {
+        if ($satir[1] === $harf) {
+            return $satir[2];
+        }
+    }
+    return null; // Ortalamaya girmeyen ya da tanınmayan harf (ör. MU, G)
+}
+
 // DC notunun geçer sayılması için gereken en düşük dönem ortalaması
 const DC_ANO_SINIRI = 2.50;
 
@@ -84,9 +98,17 @@ function basariNotu($vize, $odev, $final, $butunleme, $agirlik = null)
     return round((float)$vize * $o['vize'] + (float)$odev * $o['odev'] + $sinav * $o['final'], 2);
 }
 
+// Başarı notu, harf tablosundaki tam sayı aralıklara göre değerlendirilir: önce tam sayıya
+// yuvarlanır, ,5 ve üstü yukarı (54,5 -> 55 -> DC).
+function yuvarlanmisPuan($puan)
+{
+    return (int)floor($puan + 0.5 + 1e-9);
+}
+
 // Başarı notunun harf karşılığını ve katsayısını döner
 function harfNotu($puan)
 {
+    $puan = yuvarlanmisPuan($puan);
     foreach (HARF_TABLOSU as $satir) {
         if ($puan >= $satir[0]) {
             return ['harf' => $satir[1], 'katsayi' => $satir[2]];
@@ -124,8 +146,20 @@ function gerekenFinaller($vize, $odev, $agirlik = null)
         if ($satir[0] < 55) {
             break; // DD ve altı başarısız notlar, hedef olarak gösterilmez
         }
-        // Küçük kayan nokta hatalarına karşı 1e-9 düşülür
-        $gereken = ceil(($satir[0] - $mevcut) / $o['final'] - 1e-9);
+        // Başarı notu yuvarlandığı için eşiğin 0,5 altı yeter (ör. DC için 54,5).
+        // Küçük kayan nokta hatalarına karşı 1e-9 düşülür.
+        $gereken = ceil(($satir[0] - 0.5 - $mevcut) / $o['final'] - 1e-9);
+        // Başarı notu önce iki haneye yuvarlandığından (33,33 gibi oranlarda) sonuç bir puan kayabilir;
+        // basariNotu ile aynı hesapla kontrol edip düzeltilir.
+        $yeter = function ($final) use ($vize, $odev, $agirlik, $satir) {
+            return yuvarlanmisPuan(basariNotu($vize, $odev, (float)$final, null, $agirlik)) >= $satir[0];
+        };
+        while ($gereken > 0 && $gereken <= 101 && $yeter($gereken - 1)) {
+            $gereken--;
+        }
+        while ($gereken >= 0 && $gereken <= 100 && !$yeter($gereken)) {
+            $gereken++;
+        }
         $sonuc[$satir[1]] = ($gereken > 100) ? null : max(0, (int)$gereken);
     }
     return $sonuc;
@@ -199,8 +233,8 @@ function kayitlariGetir(PDO $db, $kullaniciId)
 {
     $sorgu = $db->prepare(
         'SELECT od.id AS kayit_id, od.donem, d.id AS ders_id, d.ders_kodu, d.ders_adi, d.akts,
-                od.agirlik_vize, od.agirlik_odev, od.agirlik_final,
-                n.vize, n.odev, n.final, n.butunleme
+                od.agirlik_vize, od.agirlik_odev, od.agirlik_final, od.tekrar_islendi, od.tekrar_kaynak_id,
+                n.vize, n.odev, n.final, n.butunleme, n.transkript_ort, n.transkript_harf
          FROM ogrenci_dersler od
          JOIN dersler d ON d.id = od.ders_id
          LEFT JOIN notlar n ON n.ogrenci_ders_id = od.id
@@ -216,17 +250,169 @@ function kayitlariGetir(PDO $db, $kullaniciId)
         $k['akts'] = (int)$k['akts'];
         $k['agirlik'] = ['vize' => (float)$k['agirlik_vize'], 'odev' => (float)$k['agirlik_odev'],
                          'final' => (float)$k['agirlik_final']];
-        $k['basari'] = basariNotu($k['vize'], $k['odev'], $k['final'], $k['butunleme'], $k['agirlik']);
-        $k['harf'] = null;
-        $k['katsayi'] = null;
-        if ($k['basari'] !== null) {
-            $h = harfNotu($k['basari']);
-            $k['harf'] = $h['harf'];
-            $k['katsayi'] = $h['katsayi'];
-        }
-        $kayitlar[] = $k;
+        $kayitlar[] = notSonucu($k);
     }
     return $kayitlar;
+}
+
+// Kayda başarı notu, harf ve katsayıyı ekler. Transkript notu varsa resmi kayıt olduğu için
+// o geçerlidir (vize/final girilmiş olsa bile); yoksa vize, ödev ve finalden hesaplanır.
+function notSonucu(array $k)
+{
+    $tHarf = $k['transkript_harf'] ?? null;
+    $tKatsayi = ($tHarf === null) ? null : transkriptKatsayisi($tHarf);
+    if ($tKatsayi !== null) {
+        $tOrt = $k['transkript_ort'] ?? null;
+        $k['transkript'] = true;
+        $k['basari'] = ($tOrt === null) ? null : (float)$tOrt;
+        $k['harf'] = $tHarf;
+        $k['katsayi'] = $tKatsayi;
+        return $k;
+    }
+    $k['transkript'] = false;
+    $k['basari'] = basariNotu($k['vize'], $k['odev'], $k['final'], $k['butunleme'], $k['agirlik']);
+    $k['harf'] = null;
+    $k['katsayi'] = null;
+    if ($k['basari'] !== null) {
+        $h = harfNotu($k['basari']);
+        $k['harf'] = $h['harf'];
+        $k['katsayi'] = $h['katsayi'];
+    }
+    return $k;
+}
+
+// Finali beklenen ders mi? (finali/bütünlemesi girilmemiş ve transkript notu olmayan)
+function finalBekliyor(array $k)
+{
+    return empty($k['transkript']) && $k['final'] === null && $k['butunleme'] === null;
+}
+
+// ---------------------------------------------------------------------------
+// Kalınan derslerin tekrarı
+//
+// Kalınan ders (DD, FD, FF, DZ ya da dönem ortalaması 2,50'nin altındayken DC) bir sonraki yılın
+// aynı yarıyılına (Güz -> Güz, Bahar -> Bahar) otomatik eklenir. Kalınan kayıt "işlendi" olarak
+// işaretlenir; öğrenci eklenen dersi çıkarırsa bir daha eklenmez. Ders daha sonraki bir dönemde
+// zaten alınmışsa eklenmez. Sonradan geçilirse (ör. bütünleme) ve eklenen derse henüz not
+// girilmemişse eklenen ders geri çıkarılır.
+
+const KALINAN_HARFLER = ['DD', 'FD', 'FF', 'DZ'];
+
+// Kayıt kalınmış bir ders mi? DC, yalnızca dönemin bütün notları kesinken ve ANO < 2,50 ise kalınmış sayılır.
+function kaldiMi(array $k, array $kayitlar)
+{
+    if ($k['katsayi'] === null) {
+        return false;
+    }
+    if (in_array($k['harf'], KALINAN_HARFLER, true)) {
+        return true;
+    }
+    if ($k['harf'] !== 'DC') {
+        return false;
+    }
+    $donemdekiler = array_filter($kayitlar, function ($d) use ($k) { return $d['donem'] === $k['donem']; });
+    if (in_array(null, array_column($donemdekiler, 'katsayi'), true)) {
+        return false; // Dönem tamamlanmadan DC'nin durumu belli olmaz
+    }
+    return donemOrtalamasi($kayitlar, $k['donem']) < DC_ANO_SINIRI;
+}
+
+// Kalınan dönemden sonraki ilk aynı yarıyıl; içinde bulunulan dönemden önceyse ileri kaydırılır.
+// Yaz okulu için ve seçilebilir dönemler dışında kalırsa null döner.
+function tekrarDonemi($donem, $simdikiDonem)
+{
+    if (!preg_match('/^(\d{4})-\d{4} (Güz|Bahar)$/u', $donem, $m)) {
+        return null;
+    }
+    $yil = (int)$m[1] + 1;
+    $hedef = $yil . '-' . ($yil + 1) . ' ' . $m[2];
+    while (donemAnahtari($hedef) < donemAnahtari($simdikiDonem)) {
+        $yil++;
+        $hedef = $yil . '-' . ($yil + 1) . ' ' . $m[2];
+    }
+    return in_array($hedef, donemSecenekleri(), true) ? $hedef : null;
+}
+
+// Eklenen ders kaydında henüz hiç not yok mu?
+function notsuzMu(array $k)
+{
+    return empty($k['transkript']) && $k['vize'] === null && $k['odev'] === null
+        && $k['final'] === null && $k['butunleme'] === null;
+}
+
+// Yapılacakları hesaplar (veritabanına dokunmaz):
+//  'ekle'    => [['kaynak' => kalınan kayıt, 'donem' => hedef], ...]
+//  'isaretle'=> [kalınan kayıt id'leri]  (sonraki dönemde zaten alınmış; eklenmeden işlendi sayılır)
+//  'cikar'   => [['kayit' => eklenen kayıt, 'kaynak' => kalınan kayıt], ...]
+function tekrarPlani(array $kayitlar, $simdikiDonem)
+{
+    $plan = ['ekle' => [], 'isaretle' => [], 'cikar' => []];
+    $kimlik = array_column($kayitlar, null, 'kayit_id');
+
+    foreach ($kayitlar as $k) {
+        if (empty($k['tekrar_kaynak_id']) || !isset($kimlik[$k['tekrar_kaynak_id']])) {
+            continue;
+        }
+        $kaynak = $kimlik[$k['tekrar_kaynak_id']];
+        if (!kaldiMi($kaynak, $kayitlar) && notsuzMu($k)) {
+            $plan['cikar'][] = ['kayit' => $k, 'kaynak' => $kaynak];
+        }
+    }
+
+    foreach ($kayitlar as $k) {
+        if (!empty($k['tekrar_islendi']) || !kaldiMi($k, $kayitlar)) {
+            continue;
+        }
+        $anahtar = donemAnahtari($k['donem']);
+        $sonradanAlindi = false;
+        foreach ($kayitlar as $d) {
+            if ($d['ders_id'] === $k['ders_id'] && donemAnahtari($d['donem']) > $anahtar) {
+                $sonradanAlindi = true;
+                break;
+            }
+        }
+        if ($sonradanAlindi) {
+            $plan['isaretle'][] = $k['kayit_id'];
+            continue;
+        }
+        $hedef = tekrarDonemi($k['donem'], $simdikiDonem);
+        if ($hedef !== null) {
+            $plan['ekle'][] = ['kaynak' => $k, 'donem' => $hedef];
+        }
+    }
+    return $plan;
+}
+
+// Planı uygular; kullanıcıya gösterilecek bildirimleri döner
+function tekrarDersleriniGuncelle(PDO $db, $kullaniciId)
+{
+    $plan = tekrarPlani(kayitlariGetir($db, $kullaniciId), varsayilanDonem());
+    if (!$plan['ekle'] && !$plan['isaretle'] && !$plan['cikar']) {
+        return [];
+    }
+    $bildirimler = [];
+    $isaretle = $db->prepare('UPDATE ogrenci_dersler SET tekrar_islendi = ? WHERE id = ? AND kullanici_id = ?');
+    $db->beginTransaction();
+    foreach ($plan['cikar'] as $c) {
+        $db->prepare('DELETE FROM ogrenci_dersler WHERE id = ? AND kullanici_id = ?')
+           ->execute([$c['kayit']['kayit_id'], $kullaniciId]);
+        $isaretle->execute([0, $c['kaynak']['kayit_id'], $kullaniciId]);
+        $bildirimler[] = $c['kayit']['ders_kodu'] . ' dersini ' . $c['kaynak']['donem'] . ' döneminde artık geçtiğin için '
+            . $c['kayit']['donem'] . ' döneminden çıkarıldı.';
+    }
+    foreach ($plan['isaretle'] as $id) {
+        $isaretle->execute([1, $id, $kullaniciId]);
+    }
+    foreach ($plan['ekle'] as $e) {
+        $k = $e['kaynak'];
+        $db->prepare('INSERT INTO ogrenci_dersler (kullanici_id, ders_id, donem, tekrar_kaynak_id) VALUES (?, ?, ?, ?)')
+           ->execute([$kullaniciId, $k['ders_id'], $e['donem'], $k['kayit_id']]);
+        $isaretle->execute([1, $k['kayit_id'], $kullaniciId]);
+        $bildirimler[] = $k['ders_kodu'] . ' dersinden ' . $k['donem'] . ' döneminde kaldığın için ders '
+            . $e['donem'] . ' dönemine eklendi. İstemiyorsan Dersler sayfasından çıkarabilirsin.';
+    }
+    $db->commit();
+    return $bildirimler;
 }
 
 // Bir dönemin ortalaması (ANO): yalnızca notu kesinleşmiş dersler dahil edilir

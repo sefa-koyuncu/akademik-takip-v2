@@ -30,7 +30,8 @@ function obsKodNormalize($kod)
 {
     $kod = strtr($kod, ['Ç' => 'C', 'Ğ' => 'G', 'İ' => 'I', 'Ö' => 'O', 'Ş' => 'S', 'Ü' => 'U',
                         'ç' => 'C', 'ğ' => 'G', 'ı' => 'I', 'ö' => 'O', 'ş' => 'S', 'ü' => 'U']);
-    return strtoupper(preg_replace('/\s+/', '', $kod));
+    // Sitede ders kodu yalnızca A-Z ve 0-9 içerir ("İSGGÜV-1" -> "ISGGUV1")
+    return preg_replace('/[^A-Z0-9]/', '', strtoupper($kod));
 }
 
 // Türkçe büyük/küçük harf duyarsız karşılaştırma için
@@ -47,8 +48,9 @@ function obsAyristir($metin)
     $metin = str_replace(["\r\n", "\r", "\xC2\xA0"], ["\n", "\n", ' '], (string)$metin);
     $sonuc = ['donem' => null, 'dersler' => [], 'uyarilar' => []];
 
-    if (preg_match('/(\d{4})\s*-\s*(\d{4})\s+(Güz|Bahar|Yaz)/u', $metin, $m)) {
-        $sonuc['donem'] = $m[1] . '-' . $m[2] . ' ' . $m[3];
+    if (preg_match('/(\d{4})\s*-\s*(\d{4})\s+(Güz|Bahar|Yaz)/iu', $metin, $m)) {
+        // "GÜZ", "güz" gibi yazımlar sitedeki "Güz" biçimine çevrilir
+        $sonuc['donem'] = $m[1] . '-' . $m[2] . ' ' . mb_convert_case(obsKucukHarf($m[3]), MB_CASE_TITLE, 'UTF-8');
     }
 
     // Uzun türler önce denensin ("büt" "bütünleme"yi yutmasın)
@@ -125,6 +127,126 @@ function obsAyristir($metin)
         }
     }
     $bitir();
+
+    return $sonuc;
+}
+
+// ---------------------------------------------------------------------------
+// OBS transkript sayfası
+//
+// Beklenen düzen: iki dönem yan yana, her dönemde 7 sütun
+//   2024-2025 Güz                     2024-2025 Bahar
+//   Ders Kodu  Ders Adı  Kredi  AKTS  Ort  Harf  Z  [boş]  Ders Kodu  Ders Adı ...
+//   BIL101     MATEMATİK-1  5   6     70   CB    Z  [boş]  BIL102     MATEMATİK-2 ...
+// Hangi dersin hangi döneme ait olduğu, sütun başlığındaki "Ders Kodu" hücrelerinin
+// konumundan bulunur; bir dönemde ders az olsa da satırlar kaymaz.
+
+// Metin transkript mi? (sütun başlığında Ders Kodu, AKTS ve Harf birlikte geçer)
+function obsTranskriptMi($metin)
+{
+    foreach (explode("\n", str_replace("\r", '', (string)$metin)) as $satir) {
+        $k = obsKucukHarf($satir);
+        if (mb_strpos($k, 'ders kodu') !== false && mb_strpos($k, 'akts') !== false && mb_strpos($k, 'harf') !== false) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Bir satırı hücrelere böler, boş hücreleri de korur (konum önemli).
+// Sekme varsa sekmeden; yoksa (sekmeler boşluğa dönüşmüşse) 2+ boşluktan bölünür,
+// her 4 boşluk bir sekme sayılır.
+function obsHucreler($satir, $sekmeli)
+{
+    $satir = rtrim($satir, "\r\n");
+    if ($sekmeli) {
+        return array_map('trim', explode("\t", $satir));
+    }
+    $hucreler = [];
+    $parcalar = preg_split('/( {2,})/', $satir, -1, PREG_SPLIT_DELIM_CAPTURE);
+    foreach ($parcalar as $i => $p) {
+        if ($i % 2 === 0) {
+            $hucreler[] = trim($p);
+        } else {
+            $ayirici = max(1, (int)round(strlen($p) / 4));
+            for ($j = 1; $j < $ayirici; $j++) {
+                $hucreler[] = '';
+            }
+        }
+    }
+    return $hucreler;
+}
+
+// Dönüş: ['dersler' => [['kod','ad','akts','ort','harf','donem'], ...], 'uyarilar' => [...]]
+// ort: sayı ya da null; harf: büyük harfli metin ya da null (henüz kesinleşmemiş)
+function obsTranskriptAyristir($metin)
+{
+    $metin = str_replace(["\r\n", "\r", "\xC2\xA0"], ["\n", "\n", ' '], (string)$metin);
+    $sekmeli = strpos($metin, "\t") !== false;
+    $sonuc = ['dersler' => [], 'uyarilar' => []];
+    $bekleyenDonemler = []; // son görülen dönem başlığı satırındaki dönemler
+    $bloklar = [];          // [baslangicSutunu => donem]
+
+    foreach (explode("\n", $metin) as $satir) {
+        if (trim($satir) === '') {
+            continue;
+        }
+        $hucreler = obsHucreler($satir, $sekmeli);
+        $kucuk = array_map('obsKucukHarf', $hucreler);
+
+        // Sütun başlığı: her "Ders Kodu" hücresi bir dönem bloğunun başı
+        $baslar = array_keys($kucuk, 'ders kodu', true);
+        if ($baslar) {
+            $bloklar = [];
+            foreach ($baslar as $sira => $sutun) {
+                $bloklar[$sutun] = $bekleyenDonemler[$sira] ?? null;
+            }
+            if (count($bekleyenDonemler) !== count($baslar)) {
+                $sonuc['uyarilar'][] = 'Bir tabloda dönem başlığı sayısı sütun sayısıyla uyuşmuyor; dönemleri kontrol edin.';
+            }
+            continue;
+        }
+
+        // Dönem başlığı satırı: "2024-2025 Güz   2024-2025 Bahar"
+        if (preg_match_all('/(\d{4})\s*-\s*(\d{4})\s+(Güz|Bahar|Yaz)/iu', $satir, $m, PREG_SET_ORDER)) {
+            $bekleyenDonemler = [];
+            foreach ($m as $d) {
+                $yariyil = mb_convert_case(obsKucukHarf($d[3]), MB_CASE_TITLE, 'UTF-8');
+                $bekleyenDonemler[] = $d[1] . '-' . $d[2] . ' ' . $yariyil;
+            }
+            continue;
+        }
+
+        // Ders satırı: her bloğun başından itibaren kod, ad, kredi, AKTS, ort, harf
+        foreach ($bloklar as $bas => $donem) {
+            $kod = $hucreler[$bas] ?? '';
+            if ($kod === '' || !preg_match('/^[\p{L}]{2,8}[\s-]?\d{0,4}[\p{L}\d-]*$/u', $kod) || !preg_match('/\d/', $kod)) {
+                continue;
+            }
+            $ad   = $hucreler[$bas + 1] ?? '';
+            $akts = $hucreler[$bas + 3] ?? '';
+            $ort  = $hucreler[$bas + 4] ?? '';
+            $harf = mb_strtoupper(strtr($hucreler[$bas + 5] ?? '', ['i' => 'İ']), 'UTF-8');
+            $kodN = obsKodNormalize($kod);
+            if ($donem === null) {
+                $sonuc['uyarilar'][] = $kodN . ': dersin dönemi bulunamadı, atlandı.';
+                continue;
+            }
+            $ortDeger = ($ort === '' || $ort === '-' || $ort === '--') ? null : notDegeri($ort);
+            if ($ortDeger === false) {
+                $sonuc['uyarilar'][] = $kodN . ': başarı notu (' . $ort . ') 0-100 aralığında değil, alınmadı.';
+                $ortDeger = null;
+            }
+            $sonuc['dersler'][] = [
+                'kod'   => $kodN,
+                'ad'    => $ad,
+                'akts'  => ctype_digit($akts) ? (int)$akts : null,
+                'ort'   => $ortDeger,
+                'harf'  => ($harf === '' || $harf === '-' || $harf === '--') ? null : $harf,
+                'donem' => $donem,
+            ];
+        }
+    }
 
     return $sonuc;
 }

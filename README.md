@@ -14,6 +14,8 @@
 - **Notlar:** Vize, ödev, final ve bütünleme notları girilir. Başarı notu, harf notu ve ders durumu otomatik hesaplanır.
 - **Not senaryoları:** Finali girilmemiş dersler için "Beklenen" final notları denenir: tek tıkla hepsini 50-90 yapma, hedef ANO/AGNO için her dersten en az kaç alınması gerektiğini bulma ve senaryoları adıyla kaydedip yükleme (dönem başına en fazla 10). Senaryolar gerçek notları değiştirmez.
 - **OBS'den aktarma:** OBS'deki "Özet Not Durumu" tablosu kopyalanıp yapıştırılır; dönem, dersler ve notlar ayrıştırılıp önizleme tablosunda gösterilir, öğrenci kontrol edip kaydeder. Ödev, Kısa Sınav ve Proje notları Ödev alanına yazılır (birden fazlaysa ortalaması alınır). Boş bırakılan not mevcut değeri silmez; bir satırda hata varsa hiçbir şey kaydedilmez. Metin hiçbir yere gönderilmez.
+- **Transkript aktarma:** Aynı kutuya OBS transkripti de yapıştırılabilir; site sayfa türünü kendisi tanır. Yan yana duran dönemler ayrılır, her ders kendi dönemine, transkriptteki AKTS ile eklenir. Harfi olan derslerin notu *transkript notu* olarak saklanır ve ortalamaya girer (resmi kayıt olduğu için sitedeki vize/final hesabının yerine geçer). Notu kesinleşmemiş dersler notsuz eklenir; ortalamaya girmeyen harfler (ör. MU) varsayılan olarak seçilmez.
+- **Kalınan derslerin tekrarı:** Kalınan ders (DD, FD, FF, DZ; dönem ortalaması 2,50 altındaysa DC) bir sonraki yılın aynı dönemine (Güz → Güz, Bahar → Bahar) otomatik eklenir ve Dersler sayfasında *Tekrar* olarak işaretlenir. Öğrenci istemezse çıkarabilir, ders bir daha eklenmez. Ders sonradan geçilirse (ör. bütünleme) ve eklenen derse henüz not girilmemişse eklenen ders geri çıkarılır. Yaz okulu dersleri otomatik eklenmez.
 - **Finalden kaç almalıyım?** Vize ve ödev notuna göre her harf notu için finalden alınması gereken en düşük not gösterilir.
 - **Tahmini ortalama:** Beklenen final notları girilerek dönem ortalamasının (ANO) ve genel ortalamanın (AGNO) nasıl değişeceği görülür.
 - **DC uyarısı:** Dönem ortalaması 2,50'nin altındaysa DC alınan dersin tekrar edileceği konusunda uyarı verilir.
@@ -44,7 +46,9 @@ Oranları farklı olan dersler için öğrenci, Notlar sayfasında dersin altın
 | 40–49 | FD | 0,50 | Başarısız |
 | 0–39 | FF | 0,00 | Başarısız |
 
-**Ortalama** = Σ(AKTS × katsayı) / ΣAKTS. Genel ortalamada tekrar edilen derslerin son notu dikkate alınır.
+Puan aralıkları tam sayı olduğundan başarı notu harfe çevrilmeden önce tam sayıya yuvarlanır: ,5 ve üstü yukarı (54,5 → 55 → DC), altı aşağı (54,49 → 54 → DD). "Finalden gereken" not da bu yuvarlamaya göre hesaplanır.
+
+**Ortalama** = Σ(AKTS × katsayı) / ΣAKTS (yönetmelik: ağırlıklı not, dersin AKTS kredisi ile katsayının çarpımıdır; sonuç virgülden sonra iki haneye yuvarlanır). Genel ortalamada tekrar edilen derslerin son notu dikkate alınır.
 
 ## Veritabanı
 
@@ -99,7 +103,7 @@ yonetim.php         Ders havuzu ve kullanıcı yönetimi (yalnızca yönetici)
 panel.php           Özet ekranı
 dersler.php         Ders yönetimi
 notlar.php          Not girişi ve hesaplamalar
-notlar_aktar.php    OBS'den kopyalanan notları önizleyip aktarma
+notlar_aktar.php    OBS Özet Not Durumu ve transkriptini önizleyip aktarma
 obs.php             OBS metnini ayrıştıran fonksiyonlar
 odevler.php         Ödev takibi
 sinavlar.php        Sınav takvimi
@@ -113,7 +117,7 @@ testler/            Otomatik testler (aşağıya bakın)
 
 ## Testler
 
-Not hesabı, ortalamalar, oranlar ve OBS aktarma için otomatik testler vardır; veritabanı gerektirmez.
+Not hesabı, ortalamalar, oranlar, OBS ve transkript aktarma için otomatik testler vardır; veritabanı gerektirmez.
 `web` klasöründe şunu çalıştırın:
 
 ```

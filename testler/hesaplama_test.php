@@ -5,9 +5,11 @@ if (!function_exists('esit')) {
 }
 
 grup('Harf notu sınırları');
-foreach ([[100, 'AA'], [90, 'AA'], [89.99, 'BA'], [85, 'BA'], [84.99, 'BB'], [75, 'BB'], [74.99, 'CB'], [70, 'CB'],
-          [69.99, 'CC'], [60, 'CC'], [59.99, 'DC'], [55, 'DC'], [54.99, 'DD'], [50, 'DD'], [49.99, 'FD'], [40, 'FD'],
-          [39.99, 'FF'], [0, 'FF']] as list($puan, $harf)) {
+// Başarı notu tam sayıya yuvarlanır: ,5 ve üstü yukarı (54,5 -> 55 -> DC), altı aşağı (54,49 -> 54 -> DD)
+foreach ([[100, 'AA'], [90, 'AA'], [89.5, 'AA'], [89.49, 'BA'], [85, 'BA'], [84.5, 'BA'], [84.49, 'BB'], [75, 'BB'],
+          [74.5, 'BB'], [74.49, 'CB'], [70, 'CB'], [69.5, 'CB'], [69.49, 'CC'], [60, 'CC'], [59.5, 'CC'], [59.49, 'DC'],
+          [55, 'DC'], [54.5, 'DC'], [54.49, 'DD'], [50, 'DD'], [49.5, 'DD'], [49.49, 'FD'], [40, 'FD'], [39.5, 'FD'],
+          [39.49, 'FF'], [0, 'FF']] as list($puan, $harf)) {
     esit(harfNotu($puan)['harf'], $harf, "$puan puan");
 }
 esit(harfNotu(77)['katsayi'], 3.0, 'BB katsayısı');
@@ -32,13 +34,35 @@ esit(basariNotu(33.0, 67.0, 51.0, null), 46.25, 'karışık notlar (12,375 + 8,3
 grup('Finalden gereken not');
 $g = gerekenFinaller(70.0, 80.0);
 esit(array_keys($g), ['AA', 'BA', 'BB', 'CB', 'CC', 'DC'], 'hedef harfler (DD ve altı yok)');
-esit($g['AA'], null, 'AA imkânsız (108 gerekir)');
-esit($g['BA'], 98, 'BA için 97,5 -> 98');
-esit($g['BB'], 78, 'BB için 77,5 -> 78');
-esit($g['CC'], 48, 'CC için 47,5 -> 48');
-esit(gerekenFinaller(60.0, 80.0)['CC'], 55, 'tam 55 çıkınca 56 olmamalı (kayan nokta)');
-esit(gerekenFinaller(70.0, 80.0, ['vize' => 25, 'odev' => 25, 'final' => 50])['BB'], 75, '25 / 25 / 50 ile BB');
-esit(gerekenFinaller(40.0, null, ['vize' => 40, 'odev' => 0, 'final' => 60])['CC'], 74, 'ödevsiz ders CC (73,33 -> 74)');
+esit($g['AA'], null, 'AA imkânsız (107 gerekir)');
+esit($g['BA'], 97, 'BA için 84,5 yeter: 96,5 -> 97');
+esit($g['BB'], 77, 'BB için 74,5 yeter: 76,5 -> 77');
+esit($g['CC'], 47, 'CC için 59,5 yeter: 46,5 -> 47');
+esit(gerekenFinaller(60.0, 80.0)['CC'], 54, 'tam 54 çıkınca 55 olmamalı (kayan nokta)');
+esit(gerekenFinaller(70.0, 80.0, ['vize' => 25, 'odev' => 25, 'final' => 50])['BB'], 74, '25 / 25 / 50 ile BB');
+esit(gerekenFinaller(40.0, null, ['vize' => 40, 'odev' => 0, 'final' => 60])['CC'], 73, 'ödevsiz ders CC (72,5 -> 73)');
+
+// Gereken not her durumda tam yeterli olmalı: o notla harfe ulaşılır, bir eksiğiyle ulaşılamaz
+$sira = array_column(HARF_TABLOSU, 1);
+$hatali = 0;
+foreach ([[37.5, 12.5, 50], [25, 25, 50], [40, 0, 60], [30, 20, 50], [33.33, 16.67, 50]] as list($av, $ao, $af)) {
+    $agirlik = ['vize' => $av, 'odev' => $ao, 'final' => $af];
+    for ($vize = 0; $vize <= 100; $vize += 7) {
+        for ($odev = 0; $odev <= 100; $odev += 9) {
+            foreach (gerekenFinaller((float)$vize, (float)$odev, $agirlik) as $harf => $gereken) {
+                if ($gereken === null) {
+                    $ulasilir = array_search(harfNotu(basariNotu((float)$vize, (float)$odev, 100.0, null, $agirlik))['harf'], $sira) <= array_search($harf, $sira);
+                    $hatali += $ulasilir ? 1 : 0;
+                    continue;
+                }
+                $yeter = array_search(harfNotu(basariNotu((float)$vize, (float)$odev, (float)$gereken, null, $agirlik))['harf'], $sira) <= array_search($harf, $sira);
+                $eksik = $gereken > 0 && array_search(harfNotu(basariNotu((float)$vize, (float)$odev, (float)$gereken - 1, null, $agirlik))['harf'], $sira) <= array_search($harf, $sira);
+                $hatali += (!$yeter || $eksik) ? 1 : 0;
+            }
+        }
+    }
+}
+esit($hatali, 0, 'gereken final tam yeterli, bir eksiği yetmez (5 oran × 180 vize/ödev çifti)');
 esit(gerekenFinaller(100.0, 100.0, ['vize' => 50, 'odev' => 10, 'final' => 40])['DC'], 0, 'zaten geçiyorsa 0');
 esit(gerekenFinaller(100.0, 100.0, ['vize' => 50, 'odev' => 10, 'final' => 40])['CC'], 0, 'tam sınırda 0');
 esit(gerekenFinaller(0.0, 0.0)['DC'], null, 'DC bile imkânsız (110 gerekir)');

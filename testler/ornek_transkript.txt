@@ -1,0 +1,11 @@
+2024-2025 Güz    2024-2025 Bahar
+Ders Kodu    Ders Adı    Kredi    AKTS    Ort    Harf    Z            Ders Kodu    Ders Adı    Kredi    AKTS    Ort    Harf    Z    
+AİT101    ATATÜRK İLKELERİ VE İNKILAP TARİHİ-1    2    2    91    AA    Z            AİT102    ATATÜRK İLKELERİ VE İNKILAP TARİHİ-2    2    2    72    CB    Z    
+AYD101    AKADEMİK YAZIM DERSİ    2    2    60    CC    Z            BIL102    MATEMATİK-2    5    6    85    BA    Z    
+BIL101    MATEMATİK-1    5    6    93    AA    Z            BIL104    FİZİK-2    3    4    64    CC    Z    
+BIL103    FİZİK-1    3    5    85    BA    Z            BIL112    ALGORİTMA VE PROGRAMLAMA-2    4    5    83    BB    Z    
+BIL113    ALGORİTMA VE PROGRAMLAMA-1    4    6    80    BB    Z            BIL114    ELEKTRONİK DEVRELER    4    5    76    BB    Z    
+BIL119    BİLGİSAYAR MÜHENDİSLİĞİNE GİRİŞ    2    3    86    BA    Z            ISGGÜV2    İŞ SAĞLIĞI VE GÜVENLİĞİ-2    2    2    57    DC    Z    
+İSGGÜV-1    İŞ SAĞLIĞI VE GÜVENLİĞİ-1    2    2    86    BA    Z            KRP102    KARİYER PLANLAMA    1    2    71    CB    Z    
+TDL101    TÜRK DİLİ-1    2    2    70    CB    Z            TDL102    TÜRK DİLİ-2    2    2    91    AA    Z    
+YBD101    YABANCI DİL-1    2    2    70    CB    Z            YBD102    YABANCI DİL-2    2    2    87    BA    Z    
