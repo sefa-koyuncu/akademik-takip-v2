@@ -155,22 +155,21 @@ $donemTamam = $donemKayitlari && !in_array(null, array_column($donemKayitlari, '
 $ano  = donemOrtalamasi($kayitlar, $seciliDonem);
 $agno = genelOrtalama($kayitlar);
 
-// Tahmini AGNO için: bu dönem dışında kalan derslerin son notları
-$buDonemDersleri = array_column($donemKayitlari, 'ders_id');
+// Tahmini AGNO için: diğer dönemlerde notu olan her dersin son denemesi (dönem anahtarıyla).
+// Sayfa, bu dönemin dersine not ya da beklenen girilmişse ve daha sonra alınmamışsa onu kullanır;
+// girilmemişse diğer dönemdeki not sayılmaya devam eder (AGNO'da son alınan not geçerlidir).
 $digerSon = [];
 foreach ($kayitlar as $k) {
-    if ($k['katsayi'] === null || $k['donem'] === $seciliDonem || in_array($k['ders_id'], $buDonemDersleri)) {
+    if ($k['katsayi'] === null || $k['donem'] === $seciliDonem) {
         continue;
     }
     if (!isset($digerSon[$k['ders_id']]) || donemAnahtari($k['donem']) > donemAnahtari($digerSon[$k['ders_id']]['donem'])) {
         $digerSon[$k['ders_id']] = $k;
     }
 }
-$digerAkts = 0;
-$digerAgirlik = 0;
-foreach ($digerSon as $k) {
-    $digerAkts += $k['carpan'];
-    $digerAgirlik += $k['carpan'] * $k['katsayi'];
+$digerDersler = [];
+foreach ($digerSon as $dersId => $k) {
+    $digerDersler[$dersId] = ['carpan' => $k['carpan'], 'katsayi' => $k['katsayi'], 'anahtar' => donemAnahtari($k['donem'])];
 }
 
 // Bu dönemin senaryoları (yüklenince Beklenen kutularını doldurur)
@@ -193,8 +192,8 @@ $finalsizDers = count(array_filter($donemKayitlari, 'finalBekliyor'));
 $kurallar = [
     'harfler'   => HARF_TABLOSU,
     'dcSinir'   => DC_ANO_SINIRI,
-    'digerAkts' => $digerAkts,
-    'digerAgirlik' => $digerAgirlik,
+    'digerDersler' => (object)$digerDersler,
+    'donemAnahtari' => donemAnahtari($seciliDonem),
 ];
 
 $sayfaBasligi = 'Notlar';
@@ -277,7 +276,7 @@ require 'header.php';
                 $durum = $k['harf'] ? dersDurumu($k['harf'], $donemTamam ? $ano : null) : '–';
                 $id = (int)$k['kayit_id'];
             ?>
-                <tr data-not-satiri data-carpan="<?= $k['carpan'] ?>" data-kayit-id="<?= $id ?>"
+                <tr data-not-satiri data-carpan="<?= $k['carpan'] ?>" data-kayit-id="<?= $id ?>" data-ders-id="<?= (int)$k['ders_id'] ?>"
                     <?php if ($k['transkript']): ?>data-transkript-harf="<?= e($k['harf']) ?>" data-transkript-katsayi="<?= $k['katsayi'] ?>"<?php endif; ?>
                     data-agirlik-vize="<?= $k['agirlik']['vize'] ?>" data-agirlik-odev="<?= $k['agirlik']['odev'] ?>" data-agirlik-final="<?= $k['agirlik']['final'] ?>">
                     <td><strong><?= e($k['ders_kodu']) ?></strong><br><small><?= e($k['ders_adi']) ?></small>

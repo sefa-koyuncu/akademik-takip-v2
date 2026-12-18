@@ -394,9 +394,23 @@ function tekrarPlani(array $kayitlar, $simdikiDonem)
         if (empty($k['tekrar_kaynak_id']) || !isset($kimlik[$k['tekrar_kaynak_id']])) {
             continue;
         }
+        if (!notsuzMu($k)) {
+            continue; // Not girilmiş derse dokunulmaz
+        }
         $kaynak = $kimlik[$k['tekrar_kaynak_id']];
-        if (!kaldiMi($kaynak, $kayitlar) && notsuzMu($k)) {
-            $plan['cikar'][] = ['kayit' => $k, 'kaynak' => $kaynak];
+        if (!kaldiMi($kaynak, $kayitlar)) {
+            $plan['cikar'][] = ['kayit' => $k, 'kaynak' => $kaynak, 'gecilen' => null];
+            continue;
+        }
+        // Kalınan dönemle eklenen dönem arasında ders tekrar alınıp geçildiyse eklenen ders gereksizdir
+        // (ör. transkriptin sonraki dönemleri sonradan aktarıldığında)
+        foreach ($kayitlar as $d) {
+            $anahtar = donemAnahtari($d['donem']);
+            if ($d['ders_id'] === $k['ders_id'] && $anahtar > donemAnahtari($kaynak['donem'])
+                && $anahtar < donemAnahtari($k['donem']) && $d['katsayi'] !== null && !kaldiMi($d, $kayitlar)) {
+                $plan['cikar'][] = ['kayit' => $k, 'kaynak' => $kaynak, 'gecilen' => $d];
+                break;
+            }
         }
     }
 
@@ -437,9 +451,13 @@ function tekrarDersleriniGuncelle(PDO $db, $kullaniciId)
     foreach ($plan['cikar'] as $c) {
         $db->prepare('DELETE FROM ogrenci_dersler WHERE id = ? AND kullanici_id = ?')
            ->execute([$c['kayit']['kayit_id'], $kullaniciId]);
-        $isaretle->execute([0, $c['kaynak']['kayit_id'], $kullaniciId]);
-        $bildirimler[] = $c['kayit']['ders_kodu'] . ' dersini ' . $c['kaynak']['donem'] . ' döneminde artık geçtiğin için '
-            . $c['kayit']['donem'] . ' döneminden çıkarıldı.';
+        if ($c['gecilen'] === null) {
+            // Kalınan ders sonradan geçildi (ör. bütünleme); tekrar kalınırsa yeniden eklenebilsin
+            $isaretle->execute([0, $c['kaynak']['kayit_id'], $kullaniciId]);
+        }
+        $gecilenDonem = $c['gecilen'] === null ? $c['kaynak']['donem'] : $c['gecilen']['donem'];
+        $bildirimler[] = $c['kayit']['ders_kodu'] . ' dersini ' . $gecilenDonem . ' döneminde '
+            . ($c['gecilen'] === null ? 'artık ' : '') . 'geçtiğin için ' . $c['kayit']['donem'] . ' döneminden çıkarıldı.';
     }
     foreach ($plan['isaretle'] as $id) {
         $isaretle->execute([1, $id, $kullaniciId]);

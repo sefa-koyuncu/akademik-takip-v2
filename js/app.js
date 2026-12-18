@@ -260,10 +260,30 @@ function notHesaplayici() {
         return '<span class="harf harf-' + harf + (tahmini ? ' tahmini' : '') + '">' + harf + '</span>';
     }
 
+    // Tahmini AGNO: her dersin son notu sayılır (tekrar alınan derste son alınan not geçerlidir).
+    // Bu dönemin dersi notluysa ve ders daha sonraki bir dönemde alınmamışsa bu dönemin notu,
+    // değilse diğer dönemdeki son not kullanılır.
+    function tahminiAgno(buDonem) {
+        var dersler = {};
+        Object.keys(K.digerDersler).forEach(function (id) { dersler[id] = K.digerDersler[id]; });
+        Object.keys(buDonem).forEach(function (id) {
+            if (!dersler[id] || dersler[id].anahtar < K.donemAnahtari) {
+                dersler[id] = buDonem[id];
+            }
+        });
+        var toplamCarpan = 0, toplamAgirlik = 0;
+        Object.keys(dersler).forEach(function (id) {
+            toplamCarpan += dersler[id].carpan;
+            toplamAgirlik += dersler[id].carpan * dersler[id].katsayi;
+        });
+        return ortalama(toplamAgirlik, toplamCarpan);
+    }
+
     function hesapla() {
         var gercekAkts = 0, gercekAgirlik = 0, tahminAkts = 0, tahminAgirlik = 0;
         var tumuKesin = true;
         var sonuclar = [];
+        var buDonem = {}; // ders id -> bu dönemde notu (kesin ya da beklenen) olan dersin çarpanı ve katsayısı
 
         satirlar.forEach(function (satir) {
             // Transkriptten gelen kesin not: girdisi yok, harf ve katsayı sabit
@@ -275,6 +295,7 @@ function notHesaplayici() {
                 gercekAgirlik += tAkts * tKatsayi;
                 tahminAkts += tAkts;
                 tahminAgirlik += tAkts * tKatsayi;
+                buDonem[satir.getAttribute('data-ders-id')] = { carpan: tAkts, katsayi: tKatsayi };
                 sonuclar.push({ satir: satir, harf: tHarf, tahmini: false });
                 return;
             }
@@ -302,6 +323,7 @@ function notHesaplayici() {
             if (h) {
                 tahminAkts += akts;
                 tahminAgirlik += akts * h.katsayi;
+                buDonem[satir.getAttribute('data-ders-id')] = { carpan: akts, katsayi: h.katsayi };
             }
 
             satir.querySelector('[data-sonuc="basari"]').textContent =
@@ -326,7 +348,7 @@ function notHesaplayici() {
 
         var anoKesin = ortalama(gercekAgirlik, gercekAkts);
         var anoTahmin = ortalama(tahminAgirlik, tahminAkts);
-        var agnoTahmin = ortalama(tahminAgirlik + K.digerAgirlik, tahminAkts + K.digerAkts);
+        var agnoTahmin = tahminiAgno(buDonem);
 
         // Ders durumları: DC, dönem ortalaması 2,50 ve üzerindeyse geçer
         var dcDersler = [];

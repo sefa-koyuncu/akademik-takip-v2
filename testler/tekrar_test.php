@@ -78,3 +78,17 @@ esit(tekrarPlani([$gecti, $eklenen], $simdiki)['cikar'], [], 'eklenen derse not 
 $kalan = $kayit(1, 1, $gecenGuz, 20.0, 20.0, 20.0, ['tekrar_islendi' => '1']);
 $eklenen = $kayit(2, 1, $hedefGuz, null, null, null, ['tekrar_kaynak_id' => '1']);
 esit(tekrarPlani([$kalan, $eklenen], $simdiki)['cikar'], [], 'hâlâ kalınmışsa çıkarılmaz');
+
+grup('Tekrar: arada geçilen ders');
+// Kalınan ders otomatik eklendi, sonra aradaki dönem (ör. transkript sonradan aktarılınca) geçilmiş göründü
+$ilk = $donem(-2, 'Güz'); $ara = $donem(-1, 'Güz'); $hedef = tekrarDonemi($ilk, $simdiki);
+$kalinan = $kayit(1, 1, $ilk, 20.0, 20.0, 20.0, ['tekrar_islendi' => '1']);
+$gecilen = $kayit(2, 1, $ara, 70.0, 70.0, 70.0);
+$eklenen = $kayit(3, 1, $hedef, null, null, null, ['tekrar_kaynak_id' => '1']);
+$plan = tekrarPlani([$kalinan, $gecilen, $eklenen], $simdiki);
+esit($ozet($plan), ['ekle' => [], 'isaretle' => [], 'cikar' => ['D1 ' . $hedef]], 'arada geçilmişse notsuz eklenen ders çıkarılır');
+esit($plan['cikar'][0]['gecilen']['donem'], $ara, 'çıkarma sebebi aradaki geçilen dönem');
+$eklenenNotlu = $kayit(3, 1, $hedef, 50.0, null, null, ['tekrar_kaynak_id' => '1']);
+esit(tekrarPlani([$kalinan, $gecilen, $eklenenNotlu], $simdiki)['cikar'], [], 'not girildiyse çıkarılmaz');
+$aradaKalinan = $kayit(2, 1, $ara, 20.0, 20.0, 20.0, ['tekrar_islendi' => '1']);
+esit(tekrarPlani([$kalinan, $aradaKalinan, $eklenen], $simdiki)['cikar'], [], 'arada yine kalındıysa çıkarılmaz');
