@@ -78,17 +78,9 @@ Gereksinimler: PHP 7.3 veya üzeri (`pdo_mysql` eklentisi açık), MySQL 8.
    UPDATE kullanicilar SET rol = 'yonetici' WHERE ogrenci_no = 'ÖĞRENCİ_NUMARASI';
    ```
 
-**Eski bir kurulumu güncellemek için** (rol sütunu yoksa) bir kez çalıştırın:
-```sql
-ALTER TABLE kullanicilar ADD COLUMN rol ENUM('ogrenci','yonetici') NOT NULL DEFAULT 'ogrenci' AFTER sifre_hash;
-```
-Şifre sıfırlama tablosu yoksa `database.sql` dosyasındaki `CREATE TABLE sifre_sifirlama` komutunu çalıştırın.
-Senaryo tabloları yoksa `database.sql` dosyasındaki `CREATE TABLE senaryolar` ve `CREATE TABLE senaryo_notlari` komutlarını çalıştırın.
-Ders başına not oranları yoksa:
-```sql
-ALTER TABLE ogrenci_dersler ADD agirlik_vize DECIMAL(5,2) NOT NULL DEFAULT 37.50,
-  ADD agirlik_odev DECIMAL(5,2) NOT NULL DEFAULT 12.50, ADD agirlik_final DECIMAL(5,2) NOT NULL DEFAULT 50.00;
-```
+**Eski bir kurulumu güncellemek için** veritabanını seçip `guncelle.sql` dosyasını bir kez çalıştırın
+(phpMyAdmin'de İçe aktar sekmesinden ya da `mysql -u root -p VERITABANI_ADI < guncelle.sql`).
+Eksik sütun ve tabloları ekler; var olanlara ve verilere dokunmaz, birden fazla çalıştırmak zarar vermez.
 
 Site yayına alınacaksa `db_ayar.php` içinde `SITE_ADRESI` tanımlayın (bkz. `db_ayar.ornek.php`); sıfırlama bağlantıları bu adresle oluşturulur.
 
@@ -114,7 +106,8 @@ sinavlar.php        Sınav takvimi
 plan.php            Haftalık çalışma planı
 css/style.css       Stil dosyası
 js/app.js           Canlı not hesaplama ve arayüz etkileşimleri
-database.sql        Veritabanı şeması
+database.sql        Veritabanı şeması (yeni kurulum)
+guncelle.sql        Eski kurulumu güncel şemaya getirir
 testler/            Otomatik testler (aşağıya bakın)
 ```
 
